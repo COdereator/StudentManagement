@@ -38,6 +38,7 @@ exports.postRegister = async (req, res) => {
 exports.postLogin = async (req, res) => {
     try {
         const { email, password, role } = req.body;
+        console.log( email, password, role)
 
         if (!email || !password || !role) {
             return res.status(400).json({
@@ -58,8 +59,6 @@ exports.postLogin = async (req, res) => {
         const existingUser = await User.findOne({
             email: email.trim().toLowerCase()
         }).select("+password");
-
-        console.log(existingUser)
 
         if (!existingUser) {
             return res.status(404).json({
@@ -125,4 +124,25 @@ exports.postLogin = async (req, res) => {
     }
 };
 
+exports.getMe = async (req, res) => {
+  res.status(200).json({
+    success: true,
+    user: req.user
+  });
+};
 
+exports.isTeacher = (req,res) => {
+    try {
+        if(req.user.role === 'teacher'){
+            res.status(200).json({
+                success: true,
+                user: req.user
+            });
+        }
+    } catch (error) {
+        res.status(200).json({
+            success: false,
+            user: null
+        });
+    }
+}

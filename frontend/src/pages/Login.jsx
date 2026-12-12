@@ -12,7 +12,7 @@ import {
     EyeOff,
 } from "lucide-react";
 import api from "../api/api";
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 
 const roles = [
     { label: "Teacher", value: "teacher", icon: BookOpen },
@@ -55,10 +55,7 @@ export default function Login() {
         setMessage("");
         setError("");
         setLoading(true);
-        console.log(email,
-            password,
-            role,);
-
+        
         try {
             const response = await api.post("/auth/login", {
                 email,
@@ -66,11 +63,15 @@ export default function Login() {
                 role,
             });
 
-
-
             if (response.data.result) {
                 localStorage.setItem('token', response.data.token)
-                navigate('/dashboard')
+                
+                if(role == 'student'){
+                    navigate('/sdashboard')
+                } else {
+                    navigate('/dashboard')
+                }
+                
                 setMessage(response.data.msg || "Login successful!");
 
             } else {

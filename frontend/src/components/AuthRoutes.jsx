@@ -1,15 +1,53 @@
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import api from "../api/api";
 
 const AuthRoutes = ({ children }) => {
-    const token = localStorage.getItem('token')
-    const navigate = useNavigate()
+  const [loading, setLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-    if (!token) {
-        return navigate('/login')
-    }
-    return (
-        { children }
-    )
-}
+  useEffect(() => {
+    const verifyToken = async () => {
+      const token = localStorage.getItem("token");
 
-export default AuthRoutes
+      if (!token) { 
+        setIsAuthenticated(false);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await api.get("/auth/me",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+        
+        localStorage.setItem('role', res.data.user.role)
+
+        setIsAuthenticated(res.data.success);
+      } catch (error) {
+        localStorage.removeItem("token");
+        setIsAuthenticated(false);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    verifyToken();
+  }, []);
+
+  if (loading) {
+    return <h2>Loading...</h2>;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+};
+
+export default AuthRoutes;
