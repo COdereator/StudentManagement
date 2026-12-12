@@ -57,18 +57,41 @@ exports.addStudent = async (req, res) => {
     }
 };
 
-exports.getAllStudents = async (req,res) => {
+exports.getAllStudents = async (req, res) => {
     try {
         const student = await Student.find().sort({ createdAt: -1 });
         return res.status(200).json({
-            result : true,
-            msg : 'Student Fetched Success',
+            result: true,
+            msg: 'Student Fetched Success',
             student
         })
     } catch (error) {
         return res.status(500).json({
-            result : false,
-            msg : 'Error Occured'
+            result: false,
+            msg: 'Error Occured'
+        })
+    }
+}
+
+exports.getStudent = async (req, res) => {
+    try {
+        const { email } = req.query;
+        const student = await Student.findOne({ email: email });
+        if (!student) {
+            return res.status(200).json({
+                result: false,
+                msg: 'Student Not Registered'
+            })
+        }
+        return res.status(200).json({
+            result: true,
+            msg: 'Student Fetched Success',
+            student
+        })
+    } catch (error) {
+        return res.status(500).json({
+            result: false,
+            msg: 'Error Occured'
         })
     }
 }

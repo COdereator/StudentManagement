@@ -192,13 +192,12 @@ function Dashboard() {
   // useEffect(() => {
   //   getAllStudent();
   // }, []);
-  
 
   const [students, setStudents] = useState([]);
   const [attendance, setAttendance] = useState({});
   const [batches, setBatches] = useState([]);
   const [modules, setModules] = useState({});
-  const [activeView, setActiveView] = useState("overview");
+  const [activeView, setActiveView] = useState("batches");
   const [search, setSearch] = useState("");
   const [studentForm, setStudentForm] = useState(emptyForm);
   const [batchText, setBatchText] = useState("");
@@ -847,6 +846,22 @@ function SelectField({ label, name, icon: Icon, value, onChange, children }) {
 }
 
 function BatchesView() {
+  
+  const [student, setStudent] = useState(null)
+  const [email, setEmail] = useState('')
+  
+  const getStudent = async () => {
+    if(email != ''){
+      const response = await api.get('/teacher/getStudent', {
+        params : { email }
+      })
+      console.log(response.data.student);
+      
+      setStudent(response.data);
+      console.log(student)
+    } 
+  }
+
   return (
     <div className="space-y-6">
 
@@ -880,8 +895,9 @@ function BatchesView() {
               type="text"
               placeholder="Enter email"
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
+              onChange={(e) => setEmail(e.target.value)}
             />
-            <button className="absolute top-10 right-5">GetStudent</button>
+            <button className="absolute cursor-pointer right-0 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700" onClick={() => getStudent()}>Get</button>
           </div>
 
           {/* Batch Name */}
@@ -893,7 +909,7 @@ function BatchesView() {
             </label>
             <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500">
               <option value="">Select Course</option>
-              <option>Full Stack Web Development</option>
+              <option>{student?.course}</option>
               <option>Advanced Excel</option>
               <option>Graphic Designing</option>
               <option>Web Designing</option>
@@ -985,7 +1001,7 @@ function BatchesView() {
 
           <button
             type="button"
-            className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 cursor-pointer"
           >
             Save Batch
           </button>
