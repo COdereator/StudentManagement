@@ -13,8 +13,8 @@ const studentModel = mongoose.Schema({
         type : String, 
         require : true
     },
-    course : {
-        type : String,
+    courses : {
+        type : [String],
         require : true
     },
     phone : {

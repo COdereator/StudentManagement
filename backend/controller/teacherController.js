@@ -11,7 +11,9 @@ exports.addStudent = async (req, res) => {
             parentPhone
         } = req.body;
 
-        if (!name || !email || !course || !phone) {
+        let courses = course.split('&').map((item) => item.trim()).filter(Boolean)
+        
+        if (!name || !email || !courses.length === 0 || !phone) {
             return res.status(400).json({
                 result: false,
                 msg: 'Please provide all required fields'
@@ -36,7 +38,7 @@ exports.addStudent = async (req, res) => {
             name,
             email: email.toLowerCase().trim(),
             password: hashedPassword,
-            course,
+            courses,
             phone,
             parentPhone
         });

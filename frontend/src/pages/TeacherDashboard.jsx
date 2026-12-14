@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import api from '../api/api.js'
+import { courseModules } from "../courseModules.js";
 
 const FULL_STACK_MODULES = ["HTML", "CSS", "JavaScript", "React", "Node.js", "MongoDB", "PHP", "MySQL"];
 
@@ -45,7 +46,7 @@ const navigation = [
   { id: "attendance", label: "Attendance", icon: ClipboardCheck },
 ];
 
-const emptyForm = { name: "", email: "",phone: "", parentPhone: "", course: "" };
+const emptyForm = { name: "", email: "", phone: "", parentPhone: "", course: "" };
 
 // Makes sure older saved records (with email/className) never break the page.
 function normalizeStudent(student) {
@@ -186,12 +187,12 @@ const avatarColors = [
 
 
 function Dashboard() {
-  
+
   const navigate = useNavigate()
-  
-  // useEffect(() => {
-  //   getAllStudent();
-  // }, []);
+
+  useEffect(() => {
+    getAllStudent();
+  }, []);
 
   const [students, setStudents] = useState([]);
   const [attendance, setAttendance] = useState({});
@@ -244,6 +245,8 @@ function Dashboard() {
     try {
       const response = await api.get("/teacher/getAllStudents");
       setStudents(response.data.student);
+      console.log(response.data.student);
+
       setNotice('Student fetched successfully')
     } catch (error) {
       setStudents([])
@@ -263,26 +266,26 @@ function Dashboard() {
       setError("Enter a valid parent's number.");
       return;
     }
-    
-    try {
-        const { name, email, phone, parentPhone, course } = studentForm
-        const response = await api.post("/teacher/addStudent", {
-            name, email, phone, parentPhone, course
-        });
 
-        if (response.data.result) {
-            setNotice(response.data.msg || "Student Added Successfully!");
-            getAllStudent();
-        } else {
-            setError(response.data.msg || "Login failed. Please try again.");
-        }
+    try {
+      const { name, email, phone, parentPhone, course } = studentForm
+      const response = await api.post("/teacher/addStudent", {
+        name, email, phone, parentPhone, course
+      });
+
+      if (response.data.result) {
+        setNotice(response.data.msg || "Student Added Successfully!");
+        getAllStudent();
+      } else {
+        setError(response.data.msg || "Login failed. Please try again.");
+      }
     } catch (error) {
-        setError(
-            error.response?.data?.msg ||
-            error.message ||
-            "Login failed. Please try again."
-        );
-    } 
+      setError(
+        error.response?.data?.msg ||
+        error.message ||
+        "Login failed. Please try again."
+      );
+    }
 
     setStudentForm(emptyForm);
   }
@@ -405,11 +408,10 @@ function Dashboard() {
                 openView(id);
               }}
               aria-current={activeView === id ? "page" : undefined}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                activeView === id
-                  ? "bg-blue-50 text-blue-700"
-                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-              }`}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${activeView === id
+                ? "bg-blue-50 text-blue-700"
+                : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                }`}
             >
               <Icon size={18} />
               {label}
@@ -481,11 +483,10 @@ function Dashboard() {
                 key={id}
                 type="button"
                 onClick={() => openView(id)}
-                className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
-                  activeView === id
-                    ? "bg-blue-600 text-white"
-                    : "bg-white text-slate-500 ring-1 ring-slate-200"
-                }`}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${activeView === id
+                  ? "bg-blue-600 text-white"
+                  : "bg-white text-slate-500 ring-1 ring-slate-200"
+                  }`}
               >
                 <Icon size={15} />
                 {label}
@@ -734,7 +735,7 @@ function Dashboard() {
                   icon={BookOpen}
                   value={studentForm.course}
                   onChange={setField("course")}
-                  placeholder="e.g. Class 10 Science"
+                  placeholder="e.g. Data Analyst & Full Stack Web Development"
                   required
                 />
                 {error && <ErrorMessage>{error}</ErrorMessage>}
@@ -846,20 +847,19 @@ function SelectField({ label, name, icon: Icon, value, onChange, children }) {
 }
 
 function BatchesView() {
-  
+
   const [student, setStudent] = useState(null)
   const [email, setEmail] = useState('')
-  
+  const [course, setCourse] = useState('')
+
   const getStudent = async () => {
-    if(email != ''){
+    if (email != '') {
       const response = await api.get('/teacher/getStudent', {
-        params : { email }
+        params: { email }
       })
-      console.log(response.data.student);
-      
-      setStudent(response.data);
-      console.log(student)
-    } 
+      setStudent(response.data.student);
+      setCourse(response.data.student.courses[0]);
+    }
   }
 
   return (
@@ -901,18 +901,22 @@ function BatchesView() {
           </div>
 
           {/* Batch Name */}
- 
+
           {/* Course */}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Course
             </label>
-            <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500">
-              <option value="">Select Course</option>
-              <option>{student?.course}</option>
-              <option>Advanced Excel</option>
-              <option>Graphic Designing</option>
-              <option>Web Designing</option>
+            <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500" onChange={(e) => setCourse(e.target.value)}>
+              {(!student?.courses || student.courses.length === 0) ? (
+                <option value="">Select Your Course</option>
+              ) : (
+                student.courses.map((item, index) => (
+                  <option key={index} value={item} >
+                    {item}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -921,11 +925,15 @@ function BatchesView() {
               Module
             </label>
             <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500">
-              <option value="">Select Course</option>
-              <option>Tally</option>
-              <option>Advanced Excel</option>
-              <option>Graphic Designing</option>
-              <option>Web Designing</option>
+              {(!courseModules[course] || courseModules[course].length === 0) ? (
+                <option value="">Select Your Module</option>
+              ) : (
+                courseModules[course].map((item, index) => (
+                  <option key={index} value={item} >
+                    {item}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -940,7 +948,7 @@ function BatchesView() {
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
             />
           </div>
-          
+
 
           {/* Start Date */}
           <div>
@@ -956,7 +964,7 @@ function BatchesView() {
           {/* End Date */}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">
-              End Date
+              Expected End Date
             </label>
             <input
               type="date"
@@ -969,11 +977,30 @@ function BatchesView() {
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Batch Timing
             </label>
-            <input
-              type="text"
-              placeholder="e.g. 10:00 AM - 11:00 AM"
+
+            <select
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-            />
+            >
+              <option value="">Select Batch Timing</option>
+
+              {Array.from({ length: 13 }, (_, i) => {
+                const start = i + 8;
+                const end = start + 1;
+
+                const formatTime = (hour) => {
+                  const period = hour >= 12 ? 'PM' : 'AM';
+                  const formattedHour = hour > 12 ? hour - 12 : hour;
+
+                  return `${formattedHour}:00 ${period}`;
+                };
+
+                return (
+                  <option key={i} value={`${formatTime(start)} - ${formatTime(end)}`}>
+                    {formatTime(start)} - {formatTime(end)}
+                  </option>
+                );
+              })}
+            </select>
           </div>
 
           {/* Status */}
@@ -1195,15 +1222,14 @@ function Calendar({ selected, onSelect, marked }) {
               aria-pressed={isSelected}
               aria-label={key}
               onClick={() => onSelect(key)}
-              className={`relative flex h-10 items-center justify-center rounded-xl text-sm font-semibold transition ${
-                isSelected
-                  ? "bg-blue-600 text-white"
-                  : isToday
-                    ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
-                    : future
-                      ? "cursor-not-allowed text-slate-300"
-                      : "text-slate-700 hover:bg-slate-100"
-              }`}
+              className={`relative flex h-10 items-center justify-center rounded-xl text-sm font-semibold transition ${isSelected
+                ? "bg-blue-600 text-white"
+                : isToday
+                  ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+                  : future
+                    ? "cursor-not-allowed text-slate-300"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
             >
               {date.getDate()}
               {marked.has(key) && (
@@ -1304,11 +1330,10 @@ function AttendanceView({ students, batches, attendance, setAttendance, onAddBat
               role="tab"
               aria-selected={b.id === batch.id}
               onClick={() => setBatchId(b.id)}
-              className={`shrink-0 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
-                b.id === batch.id
-                  ? "bg-blue-600 text-white"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-blue-300"
-              }`}
+              className={`shrink-0 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${b.id === batch.id
+                ? "bg-blue-600 text-white"
+                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-blue-300"
+                }`}
             >
               <span className="block">{slotLabel(b.slot)}</span>
               <span className={`block font-normal ${b.id === batch.id ? "text-blue-100" : "text-slate-400"}`}>
@@ -1355,11 +1380,10 @@ function AttendanceView({ students, batches, attendance, setAttendance, onAddBat
                         type="button"
                         aria-pressed={status === "present"}
                         onClick={() => setStatus(student.id, "present")}
-                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                          status === "present"
-                            ? "bg-emerald-600 text-white"
-                            : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                        }`}
+                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${status === "present"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          }`}
                       >
                         Present
                       </button>
@@ -1367,24 +1391,22 @@ function AttendanceView({ students, batches, attendance, setAttendance, onAddBat
                         type="button"
                         aria-pressed={status === "absent"}
                         onClick={() => setStatus(student.id, "absent")}
-                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                          status === "absent"
-                            ? "bg-red-600 text-white"
-                            : "bg-red-50 text-red-700 hover:bg-red-100"
-                        }`}
+                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${status === "absent"
+                          ? "bg-red-600 text-white"
+                          : "bg-red-50 text-red-700 hover:bg-red-100"
+                          }`}
                       >
                         Absent
                       </button>
                     </div>
                   ) : (
                     <span
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                        status === "present"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : status === "absent"
-                            ? "bg-red-50 text-red-700"
-                            : "bg-slate-100 text-slate-500"
-                      }`}
+                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${status === "present"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : status === "absent"
+                          ? "bg-red-50 text-red-700"
+                          : "bg-slate-100 text-slate-500"
+                        }`}
                     >
                       {status ? status[0].toUpperCase() + status.slice(1) : "Not marked"}
                     </span>
@@ -1454,7 +1476,7 @@ function StudentTable({ students, attendance }) {
                   </div>
                 </td>
                 <td className="py-3.5 pr-4 text-sm text-slate-600">
-                  {student.course || "—"}
+                  {student.courses.join(', ') || "—"}
                 </td>
                 <td className="py-3.5 pr-4 text-sm text-slate-500">
                   {student.phone || "—"}
@@ -1464,15 +1486,14 @@ function StudentTable({ students, attendance }) {
                 </td>
                 <td className="py-3.5 text-right">
                   <span
-                    className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                      status === "present"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : status === "absent"
-                          ? "bg-red-50 text-red-700"
-                          : status === "partial"
-                            ? "bg-amber-50 text-amber-700"
-                            : "bg-slate-100 text-slate-500"
-                    }`}
+                    className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${status === "present"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : status === "absent"
+                        ? "bg-red-50 text-red-700"
+                        : status === "partial"
+                          ? "bg-amber-50 text-amber-700"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
                   >
                     {status ? status[0].toUpperCase() + status.slice(1) : "Not marked"}
                   </span>
