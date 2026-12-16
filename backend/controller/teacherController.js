@@ -12,7 +12,7 @@ exports.addStudent = async (req, res) => {
         } = req.body;
 
         let courses = course.split('&').map((item) => item.trim()).filter(Boolean)
-        
+
         if (!name || !email || !courses.length === 0 || !phone) {
             return res.status(400).json({
                 result: false,
@@ -91,6 +91,23 @@ exports.getStudent = async (req, res) => {
             student
         })
     } catch (error) {
+        return res.status(500).json({
+            result: false,
+            msg: 'Error Occured'
+        })
+    }
+}
+
+exports.addBatch = (req, res) => {
+    try {
+        const data = req.body;
+        console.log(data);
+        return res.status(200).json({
+            result: true,
+            msg: 'Batch Create Success',
+        })
+    }
+    catch (error) {
         return res.status(500).json({
             result: false,
             msg: 'Error Occured'

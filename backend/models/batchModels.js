@@ -3,11 +3,6 @@ const mongoose = require('mongoose');
 
 const batchSchema = mongoose.Schema({
 
-    email: {
-        type: String,
-        required: true
-    },
-
     course: {
         type: String,
         required: true
@@ -40,11 +35,18 @@ const batchSchema = mongoose.Schema({
 
     status: {
         type: String,
-        enum: ['Upcoming', 'Ongoing', 'Completed'],
+        enum: ['Ongoing', 'Completed'],
         default: 'Upcoming'
     }
 
 }, { timestamps: true });
+
+batchSchema.pre('validate', function (next) {
+    if (this.startDate && this.endDate && this.endDate <= this.startDate) {
+        this.invalidate('endDate', 'End date must be after start date');
+    }
+    next();
+});
 
 const Batch = mongoose.model('Batch', batchSchema);
 

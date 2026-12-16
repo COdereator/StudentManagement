@@ -852,6 +852,15 @@ function BatchesView() {
   const [email, setEmail] = useState('')
   const [course, setCourse] = useState('')
 
+  const [form, setForm] = useState({
+    module: '',
+    batchName: '',
+    startDate: '',
+    endDate: '',
+    timing: '',
+    status: 'Ongoing'
+  })
+
   const getStudent = async () => {
     if (email != '') {
       const response = await api.get('/teacher/getStudent', {
@@ -860,6 +869,17 @@ function BatchesView() {
       setStudent(response.data.student);
       setCourse(response.data.student.courses[0]);
     }
+  }
+
+  const addBatch = async (e) => {
+    e.preventDefault()
+    form.module = !form.module ? courseModules[course][0] : form.module
+    form.course = course
+    form.studentId = student._id
+    const response = await api.post('/teacher/addBatch', {
+      form
+    })
+    console.log(response);
   }
 
   return (
@@ -891,7 +911,7 @@ function BatchesView() {
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Student Email
             </label>
-            <input
+            <input required
               type="text"
               placeholder="Enter email"
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
@@ -907,7 +927,9 @@ function BatchesView() {
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Course
             </label>
-            <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500" onChange={(e) => setCourse(e.target.value)}>
+            <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
+              onChange={(e) => setCourse(e.target.value)} required
+            >
               {(!student?.courses || student.courses.length === 0) ? (
                 <option value="">Select Your Course</option>
               ) : (
@@ -924,7 +946,9 @@ function BatchesView() {
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Module
             </label>
-            <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500">
+            <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500" required onChange={(e) => {
+              setForm({ ...form, module: e.target.value })
+            }}>
               {(!courseModules[course] || courseModules[course].length === 0) ? (
                 <option value="">Select Your Module</option>
               ) : (
@@ -942,11 +966,11 @@ function BatchesView() {
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Batch Name
             </label>
-            <input
+            <input required
               type="text"
               placeholder="Enter batch name"
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-            />
+              onChange={(e) => setForm({ ...form, batchName: e.target.value })} />
           </div>
 
 
@@ -955,10 +979,10 @@ function BatchesView() {
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Start Date
             </label>
-            <input
+            <input required
               type="date"
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-            />
+              onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
           </div>
 
           {/* End Date */}
@@ -966,10 +990,10 @@ function BatchesView() {
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Expected End Date
             </label>
-            <input
+            <input required
               type="date"
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-            />
+              onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
           </div>
 
           {/* Timing */}
@@ -980,7 +1004,7 @@ function BatchesView() {
 
             <select
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-            >
+              onChange={(e) => setForm({ ...form, timing: e.target.value })} required>
               <option value="">Select Batch Timing</option>
 
               {Array.from({ length: 13 }, (_, i) => {
@@ -1008,10 +1032,9 @@ function BatchesView() {
             <label className="block text-sm font-medium text-slate-700 mb-2">
               Status
             </label>
-            <select className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500">
-              <option>Upcoming</option>
-              <option>Ongoing</option>
-              <option>Completed</option>
+            <select onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500" value={form.status} required>
+              <option value={'Ongoing'}>Ongoing</option>
+              <option value={'Completed'}>Completed</option>
             </select>
           </div>
 
@@ -1029,15 +1052,16 @@ function BatchesView() {
           <button
             type="button"
             className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 cursor-pointer"
+            onClick={addBatch}
           >
             Save Batch
           </button>
         </div>
 
-      </section>
+      </section >
 
       {/* Batch List */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+      < section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" >
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
           <div>
@@ -1158,9 +1182,9 @@ function BatchesView() {
           </table>
 
         </div>
-      </section>
+      </section >
 
-    </div>
+    </div >
   );
 }
 
