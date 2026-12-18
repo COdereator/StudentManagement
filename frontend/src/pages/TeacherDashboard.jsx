@@ -876,10 +876,14 @@ function BatchesView() {
     form.module = !form.module ? courseModules[course][0] : form.module
     form.course = course
     form.studentId = student._id
-    const response = await api.post('/teacher/addBatch', {
-      form
-    })
-    console.log(response);
+    try {
+      const response = await api.post('/teacher/addBatch', {
+        form
+      })
+      console.log(response);
+    } catch (error) {
+      console.log("API ERROR:", error.response?.data);
+    }
   }
 
   return (
