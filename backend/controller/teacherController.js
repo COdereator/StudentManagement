@@ -103,7 +103,7 @@ exports.getStudent = async (req, res) => {
 exports.addBatch = async (req, res) => {
     try {
         const { module, batchName, startDate, endDate, timing, status, course, studentId } = req.body.form;
-        
+
         if (!studentId) {
             return res.status(400).json({
                 result: false,
@@ -147,8 +147,69 @@ exports.addBatch = async (req, res) => {
         })
     }
     catch (error) {
-        console.log("ADD BATCH ERROR:", error);
-        console.log("ERROR MESSAGE:", error.message);
+        return res.status(500).json({
+            result: false,
+            msg: 'Error Occured'
+        })
+    }
+}
+
+exports.getAllStudentWithBatches = async (req, res) => {
+    try {
+        const students = await Student.find().populate('batchId');
+
+        const formattedData = [];
+
+        students.forEach((student) => {
+
+            student.batchId.forEach((batch) => {
+                formattedData.push({
+                    studentId: student._id,
+                    studentName: student.name,
+                    email: student.email,
+                    phone: student.phone,
+                    parentPhone: student.parentPhone,
+
+                    batchId: batch._id,
+                    batchName: batch.batchName,
+                    course: batch.course,
+                    module: batch.module,
+
+                    startDate: batch.startDate,
+                    endDate: batch.endDate,
+
+                    timing: batch.timing,
+                    status: batch.status
+                });
+            });
+
+        });
+
+        return res.status(200).json({
+            result: true,
+            msg: 'Batch Fetched Success',
+            batches: formattedData
+        })
+    } catch (error) {
+        console.log(error);
+
+        return res.status(500).json({
+            result: false,
+            msg: 'Error Occured'
+        })
+    }
+}
+
+exports.getAllBatches = async (req, res) => {
+    try {
+        const batches = await Batch.find();
+        return res.status(200).json({
+            result: true,
+            msg: 'Batch Fetched Success',
+            batch: batches
+        })
+    } catch (error) {
+        console.log(error)
         return res.status(500).json({
             result: false,
             msg: 'Error Occured'

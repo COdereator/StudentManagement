@@ -1,5 +1,5 @@
 const express = require('express')
-const { addStudent, getAllStudents, getStudent, addBatch } = require('../controller/teacherController')
+const { addStudent, getAllStudents, getStudent, addBatch, getAllStudentWithBatches, getAllBatches } = require('../controller/teacherController')
 
 const teacherRouter = express.Router()
 
@@ -10,5 +10,9 @@ teacherRouter.get('/getAllStudents', getAllStudents)
 teacherRouter.get('/getStudent', getStudent)
 
 teacherRouter.post('/addBatch', addBatch)
+
+teacherRouter.get('/getAllStudentWithBatches', getAllStudentWithBatches)
+
+teacherRouter.get('/getAllBatches', getAllBatches)
 
 module.exports = teacherRouter

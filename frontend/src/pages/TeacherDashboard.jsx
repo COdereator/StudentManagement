@@ -245,8 +245,6 @@ function Dashboard() {
     try {
       const response = await api.get("/teacher/getAllStudents");
       setStudents(response.data.student);
-      console.log(response.data.student);
-
       setNotice('Student fetched successfully')
     } catch (error) {
       setStudents([])
@@ -851,6 +849,8 @@ function BatchesView() {
   const [student, setStudent] = useState(null)
   const [email, setEmail] = useState('')
   const [course, setCourse] = useState('')
+  const [batches, setBatches] = useState([])
+  const [batch, setBatch] = useState([])
 
   const [form, setForm] = useState({
     module: '',
@@ -885,6 +885,46 @@ function BatchesView() {
       console.log("API ERROR:", error.response?.data);
     }
   }
+
+  const getAllBatches = async () => {
+    try {
+      const response = await api.get('/teacher/getAllStudentWithBatches');
+      if (response.data.result) {
+        setBatches(response.data.batches);
+      }
+    } catch (error) {
+      console.log("API ERROR:", error.response?.data);
+      setBatches([])
+    }
+  }
+
+  const getBatch = async () => {
+    try {
+      const response = await api.get('/teacher/getAllBatches');
+      if (response.data.result) {
+        setBatch(response.data.batch)
+      }
+    } catch (error) {
+      console.log("API ERROR:", error.response?.data);
+    }
+  }
+
+  const formatDate = (date) => {
+    if (!date) return '';
+
+    return new Date(date)
+      .toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      })
+      .replace(/\//g, '-');
+  };
+
+  useEffect(() => {
+    getAllBatches();
+    getBatch();
+  }, [])
 
   return (
     <div className="space-y-6">
@@ -974,9 +1014,22 @@ function BatchesView() {
               type="text"
               placeholder="Enter batch name"
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
+              value={form.batchName}
               onChange={(e) => setForm({ ...form, batchName: e.target.value })} />
+            {
+              form.batchName != '' && (
+                <select name="" id="" className="w-70 rounded-xl border border-slate-200 px-4 py-2 text-sm outline-none focus:border-blue-500" onChange={(e) => setForm({ ...form, batchName: e.target.value })}>
+                  {
+                    batch?.map((item, index) => {
+                      return (
+                        <option value={item.batchName} className="" key={index}>{item.batchName}</option>
+                      )
+                    })
+                  }
+                </select>
+              )
+            }
           </div>
-
 
           {/* Start Date */}
           <div>
@@ -1103,85 +1156,36 @@ function BatchesView() {
             </thead>
 
             <tbody>
-
-              {/* Sample Row 1 */}
-              <tr className="border-b border-slate-100 hover:bg-slate-50">
-                <td className="px-4 py-4 text-sm text-slate-600">01</td>
-                <td className="px-4 py-4 text-sm font-semibold text-slate-800">Morning Batch A</td>
-                <td className="px-4 py-4 text-sm text-slate-600">Tally</td>
-                <td className="px-4 py-4 text-sm text-slate-600">Rahul Shah</td>
-                <td className="px-4 py-4 text-sm text-slate-600">01 Dec 2026</td>
-                <td className="px-4 py-4 text-sm text-slate-600">01 Mar 2027</td>
-                <td className="px-4 py-4 text-sm text-slate-600">10 AM - 11 AM</td>
-                <td className="px-4 py-4">
-                  <span className="rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
-                    Ongoing
-                  </span>
-                </td>
-                <td className="px-4 py-4">
-                  <div className="flex gap-2">
-                    <button className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600">
-                      Edit
-                    </button>
-                    <button className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-
-              {/* Sample Row 2 */}
-              <tr className="border-b border-slate-100 hover:bg-slate-50">
-                <td className="px-4 py-4 text-sm text-slate-600">02</td>
-                <td className="px-4 py-4 text-sm font-semibold text-slate-800">Evening Batch B</td>
-                <td className="px-4 py-4 text-sm text-slate-600">Advanced Excel</td>
-                <td className="px-4 py-4 text-sm text-slate-600">Amit Patel</td>
-                <td className="px-4 py-4 text-sm text-slate-600">15 Dec 2026</td>
-                <td className="px-4 py-4 text-sm text-slate-600">15 Mar 2027</td>
-                <td className="px-4 py-4 text-sm text-slate-600">5 PM - 6 PM</td>
-                <td className="px-4 py-4">
-                  <span className="rounded-full bg-yellow-50 px-3 py-1.5 text-xs font-semibold text-yellow-700">
-                    Upcoming
-                  </span>
-                </td>
-                <td className="px-4 py-4">
-                  <div className="flex gap-2">
-                    <button className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600">
-                      Edit
-                    </button>
-                    <button className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-
-              {/* Sample Row 3 */}
-              <tr className="hover:bg-slate-50">
-                <td className="px-4 py-4 text-sm text-slate-600">03</td>
-                <td className="px-4 py-4 text-sm font-semibold text-slate-800">Weekend Batch C</td>
-                <td className="px-4 py-4 text-sm text-slate-600">Graphic Designing</td>
-                <td className="px-4 py-4 text-sm text-slate-600">Neha Shah</td>
-                <td className="px-4 py-4 text-sm text-slate-600">01 Sep 2026</td>
-                <td className="px-4 py-4 text-sm text-slate-600">01 Dec 2026</td>
-                <td className="px-4 py-4 text-sm text-slate-600">11 AM - 1 PM</td>
-                <td className="px-4 py-4">
-                  <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                    Completed
-                  </span>
-                </td>
-                <td className="px-4 py-4">
-                  <div className="flex gap-2">
-                    <button className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600">
-                      Edit
-                    </button>
-                    <button className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-
+              {
+                batches?.map((item, index) => {
+                  return (
+                    <tr key={index} className="border-b border-slate-100 hover:bg-slate-50">
+                      <td className="px-4 py-4 text-sm text-slate-600">{index + 1}</td>
+                      <td className="px-4 py-4 text-sm font-semibold text-slate-800">{item.batchName}</td>
+                      <td className="px-4 py-4 text-sm text-slate-600">{item.module}</td>
+                      <td className="px-4 py-4 text-sm text-slate-600">{item.studentName.toUpperCase()}</td>
+                      <td className="px-4 py-4 text-sm text-slate-600">{formatDate(item.startDate)}</td>
+                      <td className="px-4 py-4 text-sm text-slate-600">{formatDate(item.endDate)}</td>
+                      <td className="px-4 py-4 text-sm text-slate-600">{item.timing}</td>
+                      <td className="px-4 py-4">
+                        <span className="rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex gap-2">
+                          <button className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600">
+                            Edit
+                          </button>
+                          <button className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              }
             </tbody>
           </table>
 

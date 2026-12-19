@@ -9,7 +9,7 @@ export const courseModules = {
         "PHP",
         "MySQL"
     ],
-    "Data Analyst": [
+    "Data Analytics": [
         "Python",
         "Numpy",
         "Pandas",

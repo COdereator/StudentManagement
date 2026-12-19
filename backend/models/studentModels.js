@@ -25,11 +25,11 @@ const studentModel = mongoose.Schema({
         type : String,
         require: true
     },
-    batchId: {
+    batchId: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Batch',
-        default: null
-    }
+        default: []
+    }]
 }, { timestamp : true })
 
 const Student = mongoose.model('Student', studentModel)
