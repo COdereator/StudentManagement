@@ -851,6 +851,7 @@ function BatchesView() {
   const [course, setCourse] = useState('')
   const [batches, setBatches] = useState([])
   const [batch, setBatch] = useState([])
+  const [batchId, setBatchId] = useState(null)
 
   const [form, setForm] = useState({
     module: '',
@@ -876,6 +877,10 @@ function BatchesView() {
     form.module = !form.module ? courseModules[course][0] : form.module
     form.course = course
     form.studentId = student._id
+    form.existingBatchId = batchId
+
+    console.log(batchId);
+    
     try {
       const response = await api.post('/teacher/addBatch', {
         form
@@ -978,7 +983,7 @@ function BatchesView() {
                 <option value="">Select Your Course</option>
               ) : (
                 student.courses.map((item, index) => (
-                  <option key={index} value={item} >
+                  <option key={index} value={item}>
                     {item}
                   </option>
                 ))
@@ -1018,11 +1023,17 @@ function BatchesView() {
               onChange={(e) => setForm({ ...form, batchName: e.target.value })} />
             {
               form.batchName != '' && (
-                <select name="" id="" className="w-70 rounded-xl border border-slate-200 px-4 py-2 text-sm outline-none focus:border-blue-500" onChange={(e) => setForm({ ...form, batchName: e.target.value })}>
+                <select name="" id="" className="w-70 rounded-xl border border-slate-200 px-4 py-2 text-sm outline-none focus:border-blue-500" onChange={(e) => {
+                  setForm({ ...form, batchName: e.target.value });
+                  const selectedBatch = batch.find(
+                      item => item.batchName === e.target.value
+                  );
+                  setBatchId(selectedBatch._id);
+                }}>
                   {
                     batch?.map((item, index) => {
                       return (
-                        <option value={item.batchName} className="" key={index}>{item.batchName}</option>
+                        <option value={item.batchName} className="" key={index} onClick={() => console.log(item._id)} >{item.batchName}</option>
                       )
                     })
                   }
