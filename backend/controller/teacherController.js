@@ -100,70 +100,6 @@ exports.getStudent = async (req, res) => {
     }
 }
 
-// exports.addBatch = async (req, res) => {
-//     try {
-//         const { module, batchName, startDate, endDate, timing, status, course, studentId } = req.body.form;
-
-//         const batchExist = await Batch.findOne({ batchName: batchName });
-
-//         if(batchExist){
-//             return res.status(400).json({
-//                 result: false,
-//                 msg: "Batch is already exist Enter a new Batch name"
-//             });
-//         }
-
-//         if (!studentId) {
-//             return res.status(400).json({
-//                 result: false,
-//                 msg: "Student ID is missing"
-//             });
-//         }
-
-//         const student = await Student.findById(studentId);
-
-//         if (!student) {
-//             return res.status(500).json({
-//                 result: false,
-//                 msg: 'Student Not Found'
-//             })
-//         }
-
-//         const newBatch = await Batch.create({
-//             course,
-//             module,
-//             batchName,
-//             startDate,
-//             endDate,
-//             timing,
-//             status
-//         })
-
-//         await Student.findByIdAndUpdate(
-//             studentId,
-//             {
-//                 $set: {
-//                     batchId: newBatch._id
-//                 }
-//             },
-//             { new: true }
-//         );
-
-//         return res.status(200).json({
-//             result: true,
-//             msg: 'Batch Create Success',
-//             batch: newBatch
-//         })
-//     }
-//     catch (error) {
-//         return res.status(500).json({
-//             result: false,
-//             msg: 'Error Occured'
-//         })
-//     }
-// }
-
-
 exports.addBatch = async (req, res) => {
     try {
         const {
@@ -178,7 +114,6 @@ exports.addBatch = async (req, res) => {
             existingBatchId
         } = req.body.form;
 
-        // 1. Validate Student
         if (!studentId) {
             return res.status(400).json({
                 result: false,
@@ -197,7 +132,6 @@ exports.addBatch = async (req, res) => {
 
         let batch;
 
-        // 2. Existing Batch Selected
         if (existingBatchId) {
 
             batch = await Batch.findById(existingBatchId);
@@ -209,11 +143,11 @@ exports.addBatch = async (req, res) => {
                 });
             }
 
-            // Only update student batchId
+
             await Student.findByIdAndUpdate(
                 studentId,
                 {
-                    $set: {
+                    $addToSet: {
                         batchId: batch._id
                     }
                 }
@@ -226,7 +160,6 @@ exports.addBatch = async (req, res) => {
             });
         }
 
-        // 3. New Batch Creation
         if (!batchName || !batchName.trim()) {
             return res.status(400).json({
                 result: false,
@@ -234,7 +167,6 @@ exports.addBatch = async (req, res) => {
             });
         }
 
-        // Check duplicate batch name
         const batchExist = await Batch.findOne({
             batchName: batchName.trim()
         });
@@ -246,7 +178,6 @@ exports.addBatch = async (req, res) => {
             });
         }
 
-        // 4. Create New Batch
         batch = await Batch.create({
             course,
             module,
@@ -257,11 +188,10 @@ exports.addBatch = async (req, res) => {
             status
         });
 
-        // 5. Assign New Batch to Student
         await Student.findByIdAndUpdate(
             studentId,
             {
-                $set: {
+                $addToSet: {
                     batchId: batch._id
                 }
             }
@@ -275,7 +205,6 @@ exports.addBatch = async (req, res) => {
 
     } catch (error) {
 
-        // Handle duplicate key error
         if (error.code === 11000) {
             return res.status(400).json({
                 result: false,
