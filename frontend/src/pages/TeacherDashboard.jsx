@@ -27,15 +27,6 @@ import {
 import api from '../api/api.js'
 import { courseModules } from "../courseModules.js";
 
-const FULL_STACK_MODULES = ["HTML", "CSS", "JavaScript", "React", "Node.js", "MongoDB", "PHP", "MySQL"];
-
-function defaultModules(course) {
-  return /full[\s-]*stack/i.test(course) ? FULL_STACK_MODULES : [];
-}
-
-const batchTitle = (batch) =>
-  batch.modules?.length ? `${batch.course} · ${batch.modules.join(", ")}` : batch.course;
-const PHONE_RE = /^[0-9+\-\s]{10,15}$/;
 
 const navigation = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -44,6 +35,16 @@ const navigation = [
   { id: "batches", label: "Batches", icon: Layers },
   { id: "attendance", label: "Attendance", icon: ClipboardCheck },
 ];
+
+function initials(name = "") {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");
+}
 
 const emptyForm = { name: "", email: "", phone: "", parentPhone: "", course: "" };
 
@@ -58,124 +59,6 @@ function normalizeStudent(student) {
   };
 }
 
-function dateKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-const todayKey = () => dateKey(new Date());
-
-// Batch timings: 1-hour slots from 8 AM to 9 PM (start hour 8 to 20)
-const SLOT_HOURS = Array.from({ length: 13 }, (_, i) => 8 + i);
-
-function hourParts(h) {
-  return { hour: h % 12 === 0 ? 12 : h % 12, suffix: h >= 12 ? "PM" : "AM" };
-}
-
-function slotLabel(start) {
-  const a = hourParts(start);
-  const b = hourParts(start + 1);
-  return a.suffix === b.suffix
-    ? `${a.hour} – ${b.hour} ${b.suffix}`
-    : `${a.hour} ${a.suffix} – ${b.hour} ${b.suffix}`;
-}
-
-// Students already placed in another batch at the same timing
-function busyIdsFor(batches, slot, ignoreId) {
-  if (slot === "" || slot === null) return new Set();
-  return new Set(
-    batches
-      .filter((b) => b.id !== ignoreId && b.slot === Number(slot))
-      .flatMap((b) => b.studentIds),
-  );
-}
-
-function makeStudent({ name, phone, parentPhone, course }) {
-  return {
-    id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
-    name: name.trim(),
-    phone: phone.trim(),
-    parentPhone: parentPhone.trim(),
-    course: course.trim(),
-  };
-}
-
-const digits = (value) => String(value).replace(/\D/g, "");
-
-function parseCsvRow(row) {
-  const values = [];
-  let value = "";
-  let quoted = false;
-
-  for (let index = 0; index < row.length; index += 1) {
-    const character = row[index];
-    if (character === '"' && row[index + 1] === '"' && quoted) {
-      value += '"';
-      index += 1;
-    } else if (character === '"') {
-      quoted = !quoted;
-    } else if (character === "," && !quoted) {
-      values.push(value.trim());
-      value = "";
-    } else {
-      value += character;
-    }
-  }
-
-  values.push(value.trim());
-  return values;
-}
-
-// Columns: name, number, parent's number, course (header row optional)
-function parseStudentCsv(input) {
-  const rows = input
-    .split(/\r?\n/)
-    .map((row) => row.trim())
-    .filter(Boolean)
-    .map(parseCsvRow);
-
-  if (!rows.length) return [];
-
-  const header = rows[0].map((cell) => cell.toLowerCase());
-  const find = (names) => header.findIndex((cell) => names.includes(cell));
-  const hasHeader = header.includes("name");
-
-  const nameIndex = hasHeader ? find(["name"]) : 0;
-  const phoneIndex = hasHeader ? find(["number", "phone", "student number"]) : 1;
-  const parentIndex = hasHeader
-    ? find(["parent number", "parents number", "parent's number", "parent phone"])
-    : 2;
-  const courseIndex = hasHeader ? find(["course"]) : 3;
-  const dataRows = hasHeader ? rows.slice(1) : rows;
-  const pick = (row, index) => (index >= 0 ? row[index] ?? "" : "");
-
-  return dataRows.map((row) => ({
-    name: pick(row, nameIndex),
-    phone: pick(row, phoneIndex),
-    parentPhone: pick(row, parentIndex),
-    course: pick(row, courseIndex),
-  }));
-}
-
-function formatToday() {
-  return new Intl.DateTimeFormat("en", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(new Date());
-}
-
-function initials(name) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-}
-
 const avatarColors = [
   "bg-blue-100 text-blue-700",
   "bg-violet-100 text-violet-700",
@@ -184,208 +67,170 @@ const avatarColors = [
   "bg-rose-100 text-rose-700",
 ];
 
-
 function Dashboard() {
-
-  const navigate = useNavigate()
-
-  useEffect(() => {
-    getAllStudent();
-  }, []);
+  const navigate = useNavigate();
 
   const [students, setStudents] = useState([]);
   const [attendance, setAttendance] = useState({});
-  const [batches, setBatches] = useState([]);
-  const [modules, setModules] = useState({});
+  const [batches, setBatches] = useState([])
+  const [batch, setBatch] = useState([])
   const [activeView, setActiveView] = useState("attendance");
   const [search, setSearch] = useState("");
   const [studentForm, setStudentForm] = useState(emptyForm);
-  const [batchText, setBatchText] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  // Today's marks across all batches; a student in several batches can be "partial"
-  const todayRecord = attendance[todayKey()] ?? {};
-  const todayMarks = batches.flatMap((batch) =>
-    Object.entries(todayRecord[batch.id] ?? {})
-      .filter(([id]) => batch.studentIds.includes(id))
-      .map(([id, status]) => ({ id, status })),
-  );
-  const todayAttendance = {};
-  todayMarks.forEach(({ id, status }) => {
-    const previous = todayAttendance[id];
-    todayAttendance[id] = !previous || previous === status ? status : "partial";
-  });
-  const presentCount = todayMarks.filter((m) => m.status === "present").length;
-  const absentCount = todayMarks.filter((m) => m.status === "absent").length;
-  const markedCount = presentCount + absentCount;
-  const attendanceRate = markedCount
-    ? Math.round((presentCount / markedCount) * 100)
-    : 0;
+  const getAllBatches = async () => {
+    try {
+      const response = await api.get('/teacher/getAllStudentWithBatches');
+      if (response.data.result) {
+        setBatches(response.data.batches);
+      }
+    } catch (error) {
+      console.log("API ERROR:", error.response?.data);
+      setBatches([])
+    }
+  }
 
+  const getBatch = async () => {
+    try {
+      const response = await api.get('/teacher/getAllBatches');
+      if (response.data.result) {
+        setBatch(response.data.batch)
+      }
+    } catch (error) {
+      console.log("API ERROR:", error.response?.data);
+    }
+  }
+
+  useEffect(() => {
+    getAllStudent();
+    getAllBatches();
+    getBatch();
+  }, []);
+
+  // Search and filter students
   const filteredStudents = useMemo(() => {
     const query = search.trim().toLowerCase();
+
     if (!query) return students;
+
     return students.filter((student) =>
-      [student.name, student.phone, student.parentPhone, student.course]
+      [
+        student.name,
+        student.phone,
+        student.parentPhone,
+        student.course,
+      ]
         .join(" ")
         .toLowerCase()
-        .includes(query),
+        .includes(query)
     );
   }, [search, students]);
 
+  // Change active view
   function openView(id) {
     setActiveView(id);
     setError("");
     setNotice("");
   }
 
+  // Get all students
   const getAllStudent = async () => {
     try {
       const response = await api.get("/teacher/getAllStudents");
-      setStudents(response.data.student);
-      setNotice('Student fetched successfully')
+      setStudents(response.data.student || []);
+      setNotice("Student fetched successfully");
     } catch (error) {
-      setStudents([])
-      setError("Error occured");
+      setStudents([]);
+      setError("Error occurred while fetching students");
     }
-  }
+  };
 
+  // Add student
   async function addOneStudent(event) {
     event.preventDefault();
     setError("");
+    setNotice("");
 
-    if (!PHONE_RE.test(studentForm.phone.trim())) {
-      setError("Enter a valid student number.");
-      return;
-    }
-    if (!PHONE_RE.test(studentForm.parentPhone.trim())) {
-      setError("Enter a valid parent's number.");
-      return;
-    }
+    // if (!PHONE_RE.test(studentForm.phone.trim())) {
+    //   setError("Enter a valid student number.");
+    //   return;
+    // }
+
+    // if (!PHONE_RE.test(studentForm.parentPhone.trim())) {
+    //   setError("Enter a valid parent's number.");
+    //   return;
+    // }
 
     try {
-      const { name, email, phone, parentPhone, course } = studentForm
+      const {
+        name,
+        email,
+        phone,
+        parentPhone,
+        course,
+      } = studentForm;
+
       const response = await api.post("/teacher/addStudent", {
-        name, email, phone, parentPhone, course
+        name,
+        email,
+        phone,
+        parentPhone,
+        course,
       });
 
       if (response.data.result) {
-        setNotice(response.data.msg || "Student Added Successfully!");
-        getAllStudent();
+        setNotice(
+          response.data.msg || "Student Added Successfully!"
+        );
+
+        setStudentForm(emptyForm);
+
+        await getAllStudent();
       } else {
-        setError(response.data.msg || "Login failed. Please try again.");
+        setError(
+          response.data.msg || "Unable to add student."
+        );
       }
     } catch (error) {
       setError(
         error.response?.data?.msg ||
         error.message ||
-        "Login failed. Please try again."
+        "Unable to add student."
       );
     }
-
-    setStudentForm(emptyForm);
   }
 
-  function importStudents(event) {
-    event.preventDefault();
-    setError("");
-    const rows = parseStudentCsv(batchText);
-    if (!rows.length) {
-      setError("Add at least one student row to import.");
-      return;
-    }
+  // Update student form
+  const setField = (key) => (value) =>
+    setStudentForm((form) => ({
+      ...form,
+      [key]: value,
+    }));
 
-    const existing = new Set(students.map((s) => digits(s.phone)));
-    const seen = new Set();
-    const validRows = [];
-    let skipped = 0;
-
-    rows.forEach((row) => {
-      const key = digits(row.phone);
-      const valid =
-        row.name.trim() &&
-        row.course.trim() &&
-        PHONE_RE.test(row.phone.trim()) &&
-        PHONE_RE.test(row.parentPhone.trim()) &&
-        !existing.has(key) &&
-        !seen.has(key);
-
-      if (valid) {
-        seen.add(key);
-        validRows.push(makeStudent(row));
-      } else {
-        skipped += 1;
-      }
-    });
-
-    if (!validRows.length) {
-      setError("No valid new students found. Check names, numbers, courses, and duplicates.");
-      return;
-    }
-
-    setStudents((current) => [...current, ...validRows]);
-    setBatchText("");
-    setActiveView("students");
-    setNotice(
-      `${validRows.length} student${validRows.length === 1 ? "" : "s"} added${skipped ? `; ${skipped} row${skipped === 1 ? "" : "s"} skipped` : ""}.`,
-    );
-  }
-
-  async function loadCsvFile(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      setError("Choose a .csv file to import.");
-      event.target.value = "";
-      return;
-    }
-
-    setError("");
-    setBatchText(await file.text());
-  }
-
-  function exportRoster() {
-    const rows = [
-      ["Name", "Number", "Parent Number", "Course"],
-      ...students.map(({ name, phone, parentPhone, course }) => [
-        name,
-        phone,
-        parentPhone,
-        course,
-      ]),
-    ];
-    const csv = rows
-      .map((row) =>
-        row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","),
-      )
-      .join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "student-roster.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
+  // Logout
   function logout() {
     navigate("/login");
   }
 
+  // Existing navigation title
   const currentTitle =
-    navigation.find((item) => item.id === activeView)?.label ?? "Overview";
-
-  const setField = (key) => (value) =>
-    setStudentForm((form) => ({ ...form, [key]: value }));
+    navigation.find((item) => item.id === activeView)?.label ??
+    "Overview";
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-800">
+
+      {/* Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-200 bg-white px-5 py-6 lg:flex">
+
         <a href="/dashboard" className="mb-9 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white">
             <GraduationCap size={25} />
           </span>
-          <span className="text-lg font-bold tracking-tight text-slate-800">
+
+          <span className="text-lg font-bold">
             EduManage
             <span className="mt-0.5 block text-[9px] font-semibold tracking-[2px] text-slate-400">
               STUDENT MANAGEMENT
@@ -393,25 +238,25 @@ function Dashboard() {
           </span>
         </a>
 
-        <p className="mb-3 px-3 text-[10px] font-bold tracking-[1.8px] text-slate-400">
+        <p className="mb-3 px-3 text-[10px] font-bold tracking-widest text-slate-400">
           WORKSPACE
         </p>
+
         <nav className="space-y-1">
           {navigation.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
-              onClick={() => {
-                openView(id);
-              }}
+              onClick={() => openView(id)}
               aria-current={activeView === id ? "page" : undefined}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${activeView === id
                 ? "bg-blue-50 text-blue-700"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                : "text-slate-500 hover:bg-slate-50"
                 }`}
             >
               <Icon size={18} />
               {label}
+
               {id === "students" && students.length > 0 && (
                 <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-xs text-slate-500">
                   {students.length}
@@ -421,59 +266,44 @@ function Dashboard() {
           ))}
         </nav>
 
-        <div className="mt-auto rounded-2xl bg-gradient-to-br from-blue-950 via-blue-800 to-blue-600 p-4 text-white">
-          <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
-            <BookOpen size={18} />
-          </div>
-          <p className="text-sm font-semibold">Your class, organized.</p>
-          <p className="mt-1 text-xs leading-5 text-blue-100">
-            Keep your student list and daily attendance in one place.
-          </p>
-        </div>
-
         <button
           type="button"
           onClick={logout}
-          className="mt-4 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+          className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600"
         >
           <LogOut size={18} />
           Sign out
         </button>
       </aside>
 
+      {/* Main Content */}
       <div className="min-h-dvh lg:pl-64">
-        <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-8">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white lg:hidden">
-              <GraduationCap size={21} />
-            </span>
-            <div>
-              <p className="text-[10px] font-bold tracking-[1.5px] text-blue-600">
-                TEACHER WORKSPACE
-              </p>
-              <h1 className="text-base font-bold text-slate-800">{currentTitle}</h1>
-            </div>
+
+        {/* Header */}
+        <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8">
+
+          <div>
+            <p className="text-[10px] font-bold tracking-widest text-blue-600">
+              TEACHER WORKSPACE
+            </p>
+
+            <h1 className="text-base font-bold">
+              {currentTitle}
+            </h1>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-2 text-xs font-medium text-slate-500 sm:flex">
-              <CalendarDays size={15} />
-              {formatToday()}
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">
-              T
-            </div>
-            <button
-              type="button"
-              onClick={logout}
-              aria-label="Sign out"
-              className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 lg:hidden"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
+
+          <button
+            type="button"
+            onClick={logout}
+            className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 lg:hidden"
+          >
+            <LogOut size={18} />
+          </button>
         </header>
 
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+
+          {/* Mobile Navigation */}
           <div className="mb-5 flex gap-2 overflow-x-auto pb-1 lg:hidden">
             {navigation.map(({ id, label, icon: Icon }) => (
               <button
@@ -491,219 +321,245 @@ function Dashboard() {
             ))}
           </div>
 
+          {/* Success Message */}
           {notice && (
             <div
               role="status"
               className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
             >
-              <span className="flex items-center gap-2">
-                <Check size={16} />
-                {notice}
-              </span>
+              <span>{notice}</span>
+
               <button
                 type="button"
-                aria-label="Dismiss message"
                 onClick={() => setNotice("")}
-                className="rounded p-1 hover:bg-emerald-100"
               >
                 <X size={15} />
               </button>
             </div>
           )}
 
+          {/* Error Message */}
+          {error && (
+            <div
+              role="alert"
+              className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {error}
+            </div>
+          )}
+
+          {/* OVERVIEW */}
           {activeView === "overview" && (
             <>
-              <section className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-blue-950 via-blue-800 to-blue-600 px-6 py-7 text-white sm:px-8 sm:py-8">
-                <div className="pointer-events-none absolute -right-14 -top-20 h-64 w-64 rounded-full border border-white/10" />
-                <div className="pointer-events-none absolute -right-2 -top-9 h-40 w-40 rounded-full border border-white/10" />
-                <div className="relative z-10 max-w-2xl">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold tracking-widest">
-                    <BookOpen size={13} />
+              {/* Welcome Banner */}
+              <section className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-blue-950 via-blue-800 to-blue-600 px-6 py-8 text-white sm:px-8">
+                <div className="relative z-10">
+                  <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold tracking-widest">
                     YOUR CLASSROOM AT A GLANCE
                   </span>
-                  <h2 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
+
+                  <h2 className="mt-4 text-2xl font-bold sm:text-3xl">
                     Good morning, teacher.
                   </h2>
-                  <p className="mt-2 max-w-lg text-sm leading-6 text-blue-100">
-                    Your student records, attendance, and class progress are all
-                    in one place. Start by adding your students.
+
+                  <p className="mt-2 max-w-lg text-sm text-blue-100">
+                    Manage your students, attendance, and classroom
+                    activities from one place.
                   </p>
+
                   <div className="mt-5 flex flex-wrap gap-3">
                     <button
-                      type="button"
                       onClick={() => openView("add-student")}
-                      className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50"
+                      className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-50"
                     >
-                      <Plus size={17} />
+                      <Plus size={16} className="mr-2 inline" />
                       Add a student
                     </button>
+
                     <button
-                      type="button"
-                      onClick={() => openView("import")}
-                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
+                      onClick={() => openView("students")}
+                      className="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20"
                     >
-                      <FileUp size={16} />
-                      Import a batch
+                      View students
                     </button>
                   </div>
                 </div>
               </section>
 
+              {/* Statistics Cards - Static UI */}
               <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
                 <StatCard
-                  title="Total students"
-                  value={students.length}
-                  note="In your roster"
+                  title="Total Students"
+                  value="120"
+                  note="Registered students"
                   icon={Users}
                   color="blue"
                 />
+
                 <StatCard
-                  title="Present today"
-                  value={presentCount}
-                  note={students.length ? `${markedCount} attendance marks` : "Add students to begin"}
+                  title="Present Today"
+                  value="105"
+                  note="Students present"
                   icon={Check}
                   color="emerald"
                 />
+
                 <StatCard
-                  title="Absent today"
-                  value={absentCount}
-                  note="Marked absent"
+                  title="Absent Today"
+                  value="15"
+                  note="Students absent"
                   icon={ClipboardCheck}
                   color="amber"
                 />
+
                 <StatCard
-                  title="Attendance rate"
-                  value={`${attendanceRate}%`}
-                  note={markedCount ? "Based on marked students" : "No attendance marked"}
+                  title="Attendance Rate"
+                  value="87.5%"
+                  note="Today's attendance"
                   icon={ArrowUpRight}
                   color="violet"
                 />
+
               </section>
 
+              {/* Recent Students */}
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+
+                <div className="mb-5 flex items-center justify-between">
                   <div>
                     <h2 className="text-base font-bold text-slate-800">
-                      Recent students
+                      Recent Students
                     </h2>
+
                     <p className="mt-1 text-xs text-slate-500">
-                      Your latest additions to the class roster
+                      Latest students added to your classroom
                     </p>
                   </div>
+
                   <button
-                    type="button"
                     onClick={() => openView("students")}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                    className="text-xs font-semibold text-blue-600 hover:text-blue-700"
                   >
-                    View roster
-                    <ArrowUpRight size={14} />
+                    View all
+                    <ArrowUpRight size={14} className="ml-1 inline" />
                   </button>
                 </div>
+
                 {students.length ? (
                   <StudentTable
                     students={[...students].slice(-5).reverse()}
-                    attendance={todayAttendance}
+                    attendance={attendance}
                   />
                 ) : (
                   <EmptyState
                     title="Your roster is ready to grow"
-                    description="Add a student or import a class list to get started."
-                    action="Add your first student"
+                    description="Add your first student to get started."
+                    action="Add student"
                     onAction={() => openView("add-student")}
                   />
                 )}
+
               </section>
             </>
           )}
 
+          {/* STUDENTS */}
           {activeView === "students" && (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+
               <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-800">Student roster</h2>
+                  <h2 className="text-lg font-bold">
+                    Student roster
+                  </h2>
+
                   <p className="mt-1 text-sm text-slate-500">
-                    {students.length} student{students.length === 1 ? "" : "s"} in
-                    your class
+                    {students.length} students in your class
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={exportRoster}
-                    disabled={!students.length}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ArrowDownToLine size={15} />
-                    Export CSV
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openView("add-student")}
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700"
-                  >
-                    <Plus size={15} />
-                    Add student
-                  </button>
-                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openView("add-student")}
+                  className="rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white"
+                >
+                  <Plus size={15} className="inline mr-1" />
+                  Add student
+                </button>
               </div>
 
-              <label className="mb-5 flex max-w-md items-center gap-2.5 rounded-xl border border-slate-200 px-3.5 transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/10">
-                <Search size={17} className="shrink-0 text-slate-400" />
+              {/* Student Search */}
+              <label className="mb-5 flex max-w-md items-center gap-2.5 rounded-xl border border-slate-200 px-3.5 focus-within:border-blue-500">
+                <Search size={17} className="text-slate-400" />
+
                 <input
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search name, number, or course..."
                   aria-label="Search students"
-                  className="w-full min-w-0 bg-transparent py-2.5 text-sm outline-none placeholder:text-slate-400"
+                  className="w-full bg-transparent py-2.5 text-sm outline-none"
                 />
               </label>
 
               {filteredStudents.length ? (
                 <StudentTable
                   students={filteredStudents}
-                  attendance={todayAttendance}
+                  attendance={attendance}
                 />
               ) : students.length ? (
                 <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
-                  No students match “{search}”.
+                  No students match "{search}".
                 </p>
               ) : (
                 <EmptyState
                   title="No students yet"
-                  description="Add students one at a time or import your class list in one go."
-                  action="Add your first student"
+                  description="Add your first student."
+                  action="Add student"
                   onAction={() => openView("add-student")}
                 />
               )}
+
             </section>
           )}
 
+          {/* ADD STUDENT */}
           {activeView === "add-student" && (
             <section className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-              <h2 className="text-lg font-bold text-slate-800">Add a student</h2>
-              <p className="mt-1 mb-5 text-sm text-slate-500">
+
+              <h2 className="text-lg font-bold">
+                Add a student
+              </h2>
+
+              <p className="mb-5 mt-1 text-sm text-slate-500">
                 Add a student record to your class roster.
               </p>
-              <form onSubmit={addOneStudent} className="space-y-4">
+
+              <form
+                onSubmit={addOneStudent}
+                className="space-y-4"
+              >
                 <FormField
                   label="Full name"
                   name="student-name"
                   icon={User}
                   value={studentForm.name}
                   onChange={setField("name")}
-                  placeholder="e.g. Maya Patel"
+                  placeholder="Enter student name"
                   required
                 />
+
                 <FormField
                   label="Email"
-                  name="student-name"
+                  name="student-email"
                   icon={User}
                   value={studentForm.email}
                   onChange={setField("email")}
-                  placeholder="e.g. Maya Patel"
+                  placeholder="Enter email"
                   required
                 />
+
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField
                     label="Student number"
@@ -715,6 +571,7 @@ function Dashboard() {
                     placeholder="98765 43210"
                     required
                   />
+
                   <FormField
                     label="Parent's number"
                     name="parent-phone"
@@ -726,19 +583,20 @@ function Dashboard() {
                     required
                   />
                 </div>
+
                 <FormField
                   label="Course"
                   name="student-course"
                   icon={BookOpen}
                   value={studentForm.course}
                   onChange={setField("course")}
-                  placeholder="e.g. Data Analyst & Full Stack Web Development"
+                  placeholder="Enter course"
                   required
                 />
-                {error && <ErrorMessage>{error}</ErrorMessage>}
+
                 <button
                   type="submit"
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700"
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700"
                 >
                   <Plus size={16} />
                   Add student
@@ -747,16 +605,21 @@ function Dashboard() {
             </section>
           )}
 
+          {/* BATCHES */}
           {activeView === "batches" && (
-            <BatchesView />
+            <BatchesView
+              batches={batches}
+              batch={batch}
+              setNotice={setNotice}
+              setError={setError}
+            />
           )}
 
+          {/* ATTENDANCE */}
           {activeView === "attendance" && (
             <AttendanceView
               students={students}
-              batches={batches}
-              attendance={attendance}
-              setAttendance={setAttendance}
+              batch={batch}
               onAddBatch={() => openView("batches")}
             />
           )}
@@ -764,6 +627,7 @@ function Dashboard() {
           <p className="mt-5 text-center text-[11px] text-slate-400">
             Student records are fetched from the server.
           </p>
+
         </main>
       </div>
     </div>
@@ -794,13 +658,11 @@ function SelectField({ label, name, icon: Icon, value, onChange, children }) {
   );
 }
 
-function BatchesView() {
+function BatchesView({ batches, batch, setNotice, setError }) {
 
   const [student, setStudent] = useState(null)
   const [email, setEmail] = useState('')
   const [course, setCourse] = useState('')
-  const [batches, setBatches] = useState([])
-  const [batch, setBatch] = useState([])
   const [batchId, setBatchId] = useState(null)
 
   const [form, setForm] = useState({
@@ -832,32 +694,9 @@ function BatchesView() {
       const response = await api.post('/teacher/addBatch', {
         form
       })
-      alert(`Message: ${response?.data?.msg}`);
+      setNotice(response?.data?.msg);
     } catch (error) {
-      console.log("API ERROR:", error.response?.data);
-    }
-  }
-
-  const getAllBatches = async () => {
-    try {
-      const response = await api.get('/teacher/getAllStudentWithBatches');
-      if (response.data.result) {
-        setBatches(response.data.batches);
-      }
-    } catch (error) {
-      console.log("API ERROR:", error.response?.data);
-      setBatches([])
-    }
-  }
-
-  const getBatch = async () => {
-    try {
-      const response = await api.get('/teacher/getAllBatches');
-      if (response.data.result) {
-        setBatch(response.data.batch)
-      }
-    } catch (error) {
-      console.log("API ERROR:", error.response?.data);
+      setError(error.response?.data);
     }
   }
 
@@ -869,14 +708,10 @@ function BatchesView() {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric'
+
       })
       .replace(/\//g, '-');
   };
-
-  useEffect(() => {
-    getAllBatches();
-    getBatch();
-  }, [])
 
   return (
     <div className="space-y-6">
@@ -1177,7 +1012,6 @@ function BatchesView() {
   );
 }
 
-
 function Calendar({ selected, onSelect, marked }) {
   const [view, setView] = useState(() => {
     const now = new Date();
@@ -1261,161 +1095,215 @@ function Calendar({ selected, onSelect, marked }) {
 }
 
 
-function AttendanceView() {
+
+function AttendanceView({batch, students}) {
+
+  const [input, setInput] = useState({
+    date : '',
+    batchTiming : ''
+  })
+
+  const [batchStudent, setBatchStudent] = useState([])
+
+  const getStudent = () => {
+    const newstd = batch.filter(
+      (item) => item.timing === input.batchTiming
+    );
+
+    const batchIds = newstd.map(
+      (item) => item._id
+    );
+
+    const stud = students.filter((student) =>
+      student.batchId.some((id) =>
+        batchIds.includes(String(id))
+      )
+    );
+
+    setBatchStudent(stud)
+  };
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-
-      {/* Calendar Section */}
-      <section className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        {/* <Calendar /> */}
-      </section>
-
-      {/* Attendance Section */}
-      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+      <div className="mx-auto max-w-7xl space-y-6">
 
         {/* Header */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-800">
-              Monday, December 22, 2026
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Mark each student for today's batch.
+            <h1 className="text-2xl font-bold text-slate-800">
+              Attendance Management
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Manage and track your students' daily attendance.
             </p>
           </div>
 
-          <div className="flex gap-2 text-xs font-semibold">
-            <span className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-700">
-              0 present
-            </span>
-            <span className="rounded-lg bg-red-50 px-3 py-2 text-red-700">
-              0 absent
-            </span>
+          <input
+            type="date"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+           required/>
+        </div>
+
+        {/* Batch & Timing Selection */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="grid gap-4 md:grid-cols-2">
+
+            {/* Timing */}
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">
+                Select Class Timing
+              </label>
+              <select
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 outline-none focus:border-blue-500" onChange={(e) => setInput({...input, batchTiming: e.target.value})}
+              >
+                <option value="">Select Batch Timing</option>
+
+                {Array.from({ length: 13 }, (_, i) => {
+                  const start = i + 8;
+                  const end = start + 1;
+
+                  const formatTime = (hour) => {
+                    const period = hour >= 12 ? 'PM' : 'AM';
+                    const formattedHour = hour > 12 ? hour - 12 : hour;
+
+                    return `${formattedHour}:00 ${period}`;
+                  };
+
+                  return (
+                    <option key={i} value={`${formatTime(start)} - ${formatTime(end)}`}>
+                      {formatTime(start)} - {formatTime(end)}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <div>
+              <button onClick={getStudent} className="rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 mt-8">Get Student</button>
+            </div>
           </div>
         </div>
 
-        {/* Batch Tabs */}
-        <div
-          className="mb-4 flex gap-2 overflow-x-auto pb-1"
-          role="tablist"
-          aria-label="Batches"
-        >
-          <button
-            type="button"
-            className="shrink-0 rounded-xl bg-blue-600 px-3 py-2 text-left text-xs font-semibold text-white"
-          >
-            <span className="block">Morning</span>
-            <span className="block font-normal text-blue-100">
-              Batch A
-            </span>
-          </button>
+        {/* Summary Cards */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
 
-          <button
-            type="button"
-            className="shrink-0 rounded-xl bg-white px-3 py-2 text-left text-xs font-semibold text-slate-600 ring-1 ring-slate-200"
-          >
-            <span className="block">Afternoon</span>
-            <span className="block font-normal text-slate-400">
-              Batch B
-            </span>
-          </button>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="text-sm text-slate-500">Total Students</div>
+            <h2 className="mt-2 text-3xl font-bold text-slate-800">45</h2>
+          </div>
 
-          <button
-            type="button"
-            className="shrink-0 rounded-xl bg-white px-3 py-2 text-left text-xs font-semibold text-slate-600 ring-1 ring-slate-200"
-          >
-            <span className="block">Evening</span>
-            <span className="block font-normal text-slate-400">
-              Batch C
-            </span>
-          </button>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="text-sm text-slate-500">Present</div>
+            <h2 className="mt-2 text-3xl font-bold text-emerald-600">38</h2>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="text-sm text-slate-500">Absent</div>
+            <h2 className="mt-2 text-3xl font-bold text-red-600">05</h2>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="text-sm text-slate-500">Not Marked</div>
+            <h2 className="mt-2 text-3xl font-bold text-amber-600">02</h2>
+          </div>
+
         </div>
 
-        {/* Mark All Present */}
-        <button
-          type="button"
-          className="mb-3 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700"
-        >
-          Mark all present
-        </button>
+        {/* Student Attendance */}
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-        {/* Student List */}
-        <ul className="divide-y divide-slate-100">
-
-          {/* Student 1 */}
-          <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">
-                JS
-              </span>
-
-              <div>
-                <p className="text-sm font-semibold text-slate-800">
-                  John Smith
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  9876543210
-                </p>
-              </div>
+          {/* Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">
+                Student Attendance
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Mark attendance for each student.
+              </p>
             </div>
+
+            <button className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-700">
+              ✓ Mark All Present
+            </button>
+          </div>
+
+          {/* Search */}
+          <div className="p-5">
+            <input
+              type="text"
+              placeholder="Search student by name or mobile..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:bg-white"
+            />
+          </div>
+
+          {/* Student List */}
+          <div className="divide-y divide-slate-100 px-5">
+
+            {batchStudent?.map((student, index) => (
+              <div
+                key={student._id}
+                className="flex flex-wrap items-center justify-between gap-3 py-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold ${index % 2 === 0
+                      ? "bg-blue-100 text-blue-700"
+                      : "bg-purple-100 text-purple-700"
+                      }`}
+                  >
+                    {initials(student.name)}
+                  </div>
+
+                  <div>{student.batchName}</div>
+
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">
+                      {student.name.toUpperCase()}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {student.phone}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <button className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                    Present
+                  </button>
+
+                  <button className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">
+                    Absent
+                  </button>
+                </div>
+              </div>
+            ))}
+
+          </div>
+
+          {/* Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 p-5">
+            <p className="text-xs text-slate-500">
+              Total 05 students in this batch
+            </p>
 
             <div className="flex gap-2">
-              <button
-                type="button"
-                className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-              >
-                Present
+              <button className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600">
+                Cancel
               </button>
 
-              <button
-                type="button"
-                className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
-              >
-                Absent
+              <button className="rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
+                Save Attendance
               </button>
             </div>
-          </li>
+          </div>
 
-          {/* Student 2 */}
-          <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700">
-                AD
-              </span>
-
-              <div>
-                <p className="text-sm font-semibold text-slate-800">
-                  Alex Doe
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  9876543211
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-              >
-                Present
-              </button>
-
-              <button
-                type="button"
-                className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
-              >
-                Absent
-              </button>
-            </div>
-          </li>
-
-        </ul>
-
-      </section>
+        </div>
+      </div>
     </div>
   );
 }
+
+
 
 function StatCard({ title, value, note, icon: Icon, color }) {
   const colors = {
@@ -1441,7 +1329,8 @@ function StatCard({ title, value, note, icon: Icon, color }) {
   );
 }
 
-function StudentTable({ students, attendance }) {
+
+function StudentTable({ students, attendance = {} }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[680px] text-left">
@@ -1454,32 +1343,48 @@ function StudentTable({ students, attendance }) {
             <th className="py-3 text-right">TODAY</th>
           </tr>
         </thead>
+
         <tbody className="divide-y divide-slate-100">
           {students.map((student, index) => {
-            const status = attendance[student.id];
+            const status = attendance[student._id];
+
             return (
-              <tr key={student._id} className="transition hover:bg-slate-50/70">
+              <tr
+                key={student._id || index}
+                className="transition hover:bg-slate-50/70"
+              >
+                {/* Student Name */}
                 <td className="py-3.5 pr-4">
                   <div className="flex items-center gap-3">
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColors[index % avatarColors.length]}`}
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColors[index % avatarColors.length]
+                        }`}
                     >
-                      {initials(student.name)}
+                      {initials(student.name || "")}
                     </span>
+
                     <span className="whitespace-nowrap text-sm font-semibold text-slate-800">
-                      {student.name.toUpperCase()}
+                      {student.name?.toUpperCase() || "—"}
                     </span>
                   </div>
                 </td>
+
+                {/* Course */}
                 <td className="py-3.5 pr-4 text-sm text-slate-600">
-                  {student.courses.join(', ') || "—"}
+                  {student.courses || "—"}
                 </td>
+
+                {/* Student Number */}
                 <td className="py-3.5 pr-4 text-sm text-slate-500">
                   {student.phone || "—"}
                 </td>
+
+                {/* Parent Number */}
                 <td className="py-3.5 pr-4 text-sm text-slate-500">
                   {student.parentPhone || "—"}
                 </td>
+
+                {/* Attendance */}
                 <td className="py-3.5 text-right">
                   <span
                     className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${status === "present"
@@ -1491,7 +1396,9 @@ function StudentTable({ students, attendance }) {
                           : "bg-slate-100 text-slate-500"
                       }`}
                   >
-                    {status ? status[0].toUpperCase() + status.slice(1) : "Not marked"}
+                    {status
+                      ? status.charAt(0).toUpperCase() + status.slice(1)
+                      : "Not marked"}
                   </span>
                 </td>
               </tr>
