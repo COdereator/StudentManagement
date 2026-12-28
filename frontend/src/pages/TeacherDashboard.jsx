@@ -48,17 +48,6 @@ function initials(name = "") {
 
 const emptyForm = { name: "", email: "", phone: "", parentPhone: "", course: "" };
 
-// Makes sure older saved records (with email/className) never break the page.
-function normalizeStudent(student) {
-  return {
-    id: student.id ?? `${Date.now()}-${Math.random()}`,
-    name: student.name ?? "",
-    phone: student.phone ?? "",
-    parentPhone: student.parentPhone ?? "",
-    course: student.course ?? student.className ?? "",
-  };
-}
-
 const avatarColors = [
   "bg-blue-100 text-blue-700",
   "bg-violet-100 text-violet-700",
@@ -153,16 +142,6 @@ function Dashboard() {
     setError("");
     setNotice("");
 
-    // if (!PHONE_RE.test(studentForm.phone.trim())) {
-    //   setError("Enter a valid student number.");
-    //   return;
-    // }
-
-    // if (!PHONE_RE.test(studentForm.parentPhone.trim())) {
-    //   setError("Enter a valid parent's number.");
-    //   return;
-    // }
-
     try {
       const {
         name,
@@ -213,6 +192,17 @@ function Dashboard() {
   function logout() {
     navigate("/login");
   }
+
+  useEffect(() => {
+    if (!notice && !error) return;
+
+    const timer = setTimeout(() => {
+      setNotice("");
+      setError("");
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [notice, error]);
 
   // Existing navigation title
   const currentTitle =
@@ -325,7 +315,17 @@ function Dashboard() {
           {notice && (
             <div
               role="status"
-              className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+              className="fixed inset-x-0 bottom-4 z-[100]
+              mx-auto
+              flex w-[calc(100%-2rem)] max-w-2xl
+              items-center justify-between gap-3
+              rounded-xl border border-emerald-200
+              bg-emerald-50
+              px-3 py-3 sm:px-4 sm:py-3
+              text-sm text-emerald-800
+              shadow-lg
+              transition-all duration-300 ease-in-out
+              sm:bottom-6"
             >
               <span>{notice}</span>
 
@@ -341,8 +341,17 @@ function Dashboard() {
           {/* Error Message */}
           {error && (
             <div
-              role="alert"
-              className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              role="status"
+              className="fixed inset-x-0 bottom-4 z-[100]
+              mx-auto
+              flex w-[calc(100%-2rem)] max-w-2xl
+              items-center justify-between gap-3
+              rounded-xl border border-red-200 bg-red-50
+              px-3 py-3 sm:px-4 sm:py-3
+              text-sm text-red-800
+              shadow-lg
+              transition-all duration-300 ease-in-out
+              sm:bottom-6"
             >
               {error}
             </div>
@@ -620,6 +629,8 @@ function Dashboard() {
             <AttendanceView
               students={students}
               batch={batch}
+              setNotice={setNotice}
+              setError={setError}
               onAddBatch={() => openView("batches")}
             />
           )}
@@ -636,27 +647,6 @@ function Dashboard() {
 
 const selectCls =
   "w-full min-w-0 bg-transparent py-2.5 text-sm text-slate-800 outline-none";
-
-function SelectField({ label, name, icon: Icon, value, onChange, children }) {
-  return (
-    <div>
-      <label htmlFor={name} className="mb-1.5 block text-xs font-semibold text-slate-700">
-        {label}
-      </label>
-      <div className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3.5 transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/10">
-        <Icon size={18} className="shrink-0 text-slate-400" />
-        <select
-          id={name}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className={selectCls}
-        >
-          {children}
-        </select>
-      </div>
-    </div>
-  );
-}
 
 function BatchesView({ batches, batch, setNotice, setError }) {
 
@@ -1013,7 +1003,7 @@ function BatchesView({ batches, batch, setNotice, setError }) {
 }
 
 
-function AttendanceView({ batch, students }) {
+function AttendanceView({ batch, students, setNotice, setError }) {
 
   const [input, setInput] = useState({
     date: '',
@@ -1051,8 +1041,18 @@ function AttendanceView({ batch, students }) {
     setBatchStudent(stud)
   };
 
-  const saveAttendance = () => {
-    console.log(input)
+  const saveAttendance = async () => {
+    try {
+      const response = await api.post('/teacher/attendance', {
+        input
+      })
+      if (response.data.result) {
+        setNotice('Attendance Marked Success')
+      }
+    } catch (error) {
+      console.log(error.response)
+      setError(error.response.data.msg)
+    }
   }
 
   const setPresentAbsent = (status, student) => {

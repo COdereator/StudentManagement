@@ -33,7 +33,9 @@ attendanceSchema.index(
   { unique: true }
 );
 
-module.exports = mongoose.model(
+const Attendance = mongoose.model(
   "Attendance",
   attendanceSchema
 );
+
+module.exports = Attendance

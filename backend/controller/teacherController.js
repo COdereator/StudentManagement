@@ -212,8 +212,6 @@ exports.addBatch = async (req, res) => {
             });
         }
 
-        console.log("Add Batch Error:", error);
-
         return res.status(500).json({
             result: false,
             msg: "Error Occurred"
@@ -259,8 +257,6 @@ exports.getAllStudentWithBatches = async (req, res) => {
             batches: formattedData
         })
     } catch (error) {
-        console.log(error);
-
         return res.status(500).json({
             result: false,
             msg: 'Error Occured'

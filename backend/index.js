@@ -3,6 +3,7 @@ const cors = require('cors')
 const authRouter = require('./router/authRouter.js')
 const teacherRouter = require('./router/teacherRouter.js')
 const connectDB = require('./cofig/connectDB.js')
+const { isTeacher } = require('./controller/authController.js')
 const app = express()
 require('dotenv').config({ quite: true })
 
