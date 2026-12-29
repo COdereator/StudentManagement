@@ -4,8 +4,8 @@ exports.postAttendance = async (req, res) => {
     try {
         const { date, batchTiming, students } = req.body.input;
 
-        if (!date || !batchTiming || !students) {
-            res.status(500).json({
+        if (!date || !batchTiming || students.length == 0) {
+            return res.status(500).json({
                 msg: 'Please fill all the details',
                 result: false
             })
@@ -42,6 +42,20 @@ exports.postAttendance = async (req, res) => {
     }
 }
 
-exports.getAllAttendance = () => {
-
+exports.getAllAttendance = async (req,res) => {
+    try {
+        const { date, timing } = req.query;
+        const attendance = await Attendance.findOne({ date, timing });
+        return res.status(200).json({
+            msg: 'Attendance Fetched Success',
+            result: true,
+            attendance : attendance
+        })
+    } catch (error) {
+        console.log(error)
+        res.status(500).json({
+            msg : 'Error Occured',
+            result : false
+        })
+    }
 }

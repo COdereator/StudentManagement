@@ -1012,13 +1012,31 @@ function AttendanceView({ batch, students, setNotice, setError }) {
   })
 
   const [batchStudent, setBatchStudent] = useState([])
+  const [attendance, setAttendance] = useState([])
 
-  const getStudent = () => {
+  const getStudent = async () => {
 
-    if (input.date == '') {
-      return alert('please select date first')
+    if (input.date == '' || input.batchTiming == '') {
+      return setError('Please select date and timing first')
     }
 
+    try {
+      const response = await api.get('/teacher/getAllAttendance', {
+        params: { 
+          date : input.date, 
+          timing : input.batchTiming 
+        }
+      })
+      if(response.data.result){
+        console.log(response.data)
+        setAttendance(response.data.attendance)
+        setNotice('Attendance Fetched Success')
+      }
+    } catch (error) {
+      console.log(error)
+      setError('Error Occured')
+    }
+    
     const stud = students
       .filter(student =>
         student.batchId.some(id =>
@@ -1125,7 +1143,7 @@ function AttendanceView({ batch, students, setNotice, setError }) {
               </select>
             </div>
             <div>
-              <button onClick={getStudent} className="rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 mt-8">Get Student</button>
+              <button onClick={getStudent} className="rounded-lg bg-blue-600 px-5 py-3.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 mt-7">Get Student</button>
             </div>
           </div>
         </div>
@@ -1198,16 +1216,23 @@ function AttendanceView({ batch, students, setNotice, setError }) {
                   </div>
 
                   <div>{student.batchName}</div>
+                  {
+                    attendance !== null ? (
+                      <h1>Attendance Already Done</h1>
+                    ) : (
+                      <div className="flex gap-2">
+                        <button className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100" onClick={() => setPresentAbsent('Present', student)}>
+                          {input.students.some(item => item.studentId === student._id && item.status === "Present") ? "✓" : "Present"}
+                        </button>
 
-                  <div className="flex gap-2">
-                    <button className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100" onClick={() => setPresentAbsent('Present', student)}>
-                      {input.students.some(item => item.studentId === student._id && item.status === "Present") ? "✓" : "Present"}
-                    </button>
-
-                    <button className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100" onClick={() => setPresentAbsent('Absent', student)}>
-                      {input.students.some(item => item.studentId === student._id && item.status === "Absent") ? "✓" : "Absent"}
-                    </button>
-                  </div>
+                        <button className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100" onClick={() => setPresentAbsent('Absent', student)}>
+                          {input.students.some(item => item.studentId === student._id && item.status === "Absent") ? "✓" : "Absent"}
+                        </button>
+                      </div>
+                    )
+                  }
+                  
+                  
                 </div>
               ))}
 
