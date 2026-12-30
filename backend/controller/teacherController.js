@@ -82,7 +82,7 @@ exports.getStudent = async (req, res) => {
         const { email } = req.query;
         const student = await Student.findOne({ email: email });
         if (!student) {
-            return res.status(200).json({
+            return res.status(404).json({
                 result: false,
                 msg: 'Student Not Registered'
             })
@@ -113,6 +113,14 @@ exports.addBatch = async (req, res) => {
             studentId,
             existingBatchId
         } = req.body.form;
+
+        if (!module || !batchName || !startDate || !endDate || !timing || !status || !course || !studentId) {
+            return res.status(400).json({
+                result: false,
+                msg: "Please Fill all the details"
+            })
+        }
+
 
         if (!studentId) {
             return res.status(400).json({

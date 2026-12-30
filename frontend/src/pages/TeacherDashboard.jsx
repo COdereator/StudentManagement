@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowDownToLine,
   ArrowUpRight,
   BookOpen,
-  CalendarDays,
   Check,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
-  Clock,
-  FileUp,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -18,7 +12,6 @@ import {
   Phone,
   Plus,
   Search,
-  Trash2,
   User,
   UserPlus,
   Users,
@@ -60,10 +53,10 @@ function Dashboard() {
   const navigate = useNavigate();
 
   const [students, setStudents] = useState([]);
-  const [attendance, setAttendance] = useState({});
+  const [attendance, setAttendance] = useState([]);
   const [batches, setBatches] = useState([])
   const [batch, setBatch] = useState([])
-  const [activeView, setActiveView] = useState("attendance");
+  const [activeView, setActiveView] = useState("overview");
   const [search, setSearch] = useState("");
   const [studentForm, setStudentForm] = useState(emptyForm);
   const [notice, setNotice] = useState("");
@@ -92,9 +85,23 @@ function Dashboard() {
     }
   }
 
+  const getAttendance = async () => {
+    try {
+      const response = await api.get('/teacher/getAttendance')
+      if (response.data.result) {
+        setAttendance(response.data.attendance)
+        setNotice('Attendance Fetched Success')
+      }
+    } catch (error) {
+      console.log(error)
+      setError('Error Occured')
+    }
+  }
+
   useEffect(() => {
     getAllStudent();
     getAllBatches();
+    getAttendance();
     getBatch();
   }, []);
 
@@ -627,6 +634,7 @@ function Dashboard() {
           {/* ATTENDANCE */}
           {activeView === "attendance" && (
             <AttendanceView
+              attendance={attendance}
               students={students}
               batch={batch}
               setNotice={setNotice}
@@ -645,9 +653,6 @@ function Dashboard() {
   );
 }
 
-const selectCls =
-  "w-full min-w-0 bg-transparent py-2.5 text-sm text-slate-800 outline-none";
-
 function BatchesView({ batches, batch, setNotice, setError }) {
 
   const [student, setStudent] = useState(null)
@@ -665,28 +670,50 @@ function BatchesView({ batches, batch, setNotice, setError }) {
   })
 
   const getStudent = async () => {
-    if (email != '') {
-      const response = await api.get('/teacher/getStudent', {
-        params: { email }
-      })
-      setStudent(response.data.student);
-      setCourse(response.data.student.courses[0]);
+    try {
+      if (email != '') {
+        const response = await api.get('/teacher/getStudent', {
+          params: { email }
+        })
+        if (response.data.result) {
+          setStudent(response.data.student);
+          setCourse(response.data.student.courses[0]);
+        }
+      }
+    }
+    catch (error) {
+      setError(error.response?.data?.msg)
     }
   }
 
   const addBatch = async (e) => {
     e.preventDefault()
+
+    if (!form.module || !form.batchName || !form.startDate || !form.endDate || !form.timing) {
+      return setError('Please Fill All The Fields')
+    }
+
+    const selectedDate = new Date(form.startDate + "T00:00:00");
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (selectedDate < today) {
+      setError("Previous dates are not allowed");
+      return;
+    }
+
     form.module = !form.module ? courseModules[course][0] : form.module
     form.course = course
     form.studentId = student._id
     form.existingBatchId = batchId
+
     try {
       const response = await api.post('/teacher/addBatch', {
         form
       })
       setNotice(response?.data?.msg);
     } catch (error) {
-      setError(error.response?.data);
+      setError(error.response?.data.msg);
     }
   }
 
@@ -845,7 +872,9 @@ function BatchesView({ batches, batch, setNotice, setError }) {
             <input required
               type="date"
               className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500"
-              onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+              onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+              min={new Date().toISOString().split('T')[0]}
+            />
           </div>
 
           {/* End Date */}
@@ -1020,14 +1049,23 @@ function AttendanceView({ batch, students, setNotice, setError }) {
       return setError('Please select date and timing first')
     }
 
+    const selectedDate = new Date(input.date + "T00:00:00");
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (selectedDate < today) {
+      setError("Previous dates are not allowed");
+      return;
+    }
+
     try {
       const response = await api.get('/teacher/getAllAttendance', {
-        params: { 
-          date : input.date, 
-          timing : input.batchTiming 
+        params: {
+          date: input.date,
+          timing: input.batchTiming
         }
       })
-      if(response.data.result){
+      if (response.data.result) {
         console.log(response.data)
         setAttendance(response.data.attendance)
         setNotice('Attendance Fetched Success')
@@ -1036,7 +1074,7 @@ function AttendanceView({ batch, students, setNotice, setError }) {
       console.log(error)
       setError('Error Occured')
     }
-    
+
     const stud = students
       .filter(student =>
         student.batchId.some(id =>
@@ -1061,14 +1099,17 @@ function AttendanceView({ batch, students, setNotice, setError }) {
 
   const saveAttendance = async () => {
     try {
+      if (batchStudent.length !== input.students.length) {
+        return setError('Please mark all the student as present or absent')
+      }
       const response = await api.post('/teacher/attendance', {
         input
       })
       if (response.data.result) {
         setNotice('Attendance Marked Success')
+        getAllStudent();
       }
     } catch (error) {
-      console.log(error.response)
       setError(error.response.data.msg)
     }
   }
@@ -1106,7 +1147,9 @@ function AttendanceView({ batch, students, setNotice, setError }) {
           <input
             type="date"
             className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-blue-500"
-            required onChange={(e) => setInput({ ...input, date: e.target.value })} />
+            required onChange={(e) => setInput({ ...input, date: e.target.value })}
+            min={new Date().toISOString().split("T")[0]}
+          />
         </div>
 
         {/* Batch & Timing Selection */}
@@ -1218,7 +1261,47 @@ function AttendanceView({ batch, students, setNotice, setError }) {
                   <div>{student.batchName}</div>
                   {
                     attendance !== null ? (
-                      <h1>Attendance Already Done</h1>
+                      <div className="flex gap-2">
+                        <button
+                          className={`rounded-lg border px-4 py-2 text-xs font-semibold ${attendance.students.some(
+                            (item) =>
+                              item.studentId === student._id &&
+                              item.status === "Present"
+                          )
+                            ? "border-emerald-500 bg-emerald-100 text-emerald-700"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            }`}
+                          disabled
+                        >
+                          {attendance.students.some(
+                            (item) =>
+                              item.studentId === student._id &&
+                              item.status === "Present"
+                          )
+                            ? "✓ Present"
+                            : "Present"}
+                        </button>
+
+                        <button
+                          className={`rounded-lg border px-4 py-2 text-xs font-semibold ${attendance.students.some(
+                            (item) =>
+                              item.studentId === student._id &&
+                              item.status === "Absent"
+                          )
+                            ? "border-red-500 bg-red-100 text-red-700"
+                            : "border-red-200 bg-red-50 text-red-700"
+                            }`}
+                          disabled
+                        >
+                          {attendance.students.some(
+                            (item) =>
+                              item.studentId === student._id &&
+                              item.status === "Absent"
+                          )
+                            ? "✓ Absent"
+                            : "Absent"}
+                        </button>
+                      </div>
                     ) : (
                       <div className="flex gap-2">
                         <button className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100" onClick={() => setPresentAbsent('Present', student)}>
@@ -1231,8 +1314,8 @@ function AttendanceView({ batch, students, setNotice, setError }) {
                       </div>
                     )
                   }
-                  
-                  
+
+
                 </div>
               ))}
 
@@ -1249,7 +1332,7 @@ function AttendanceView({ batch, students, setNotice, setError }) {
                   Cancel
                 </button>
 
-                <button onClick={saveAttendance} className="rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
+                <button onClick={saveAttendance} className="rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700" disabled={attendance != null ? true : false} style={{ backgroundColor: attendance != null && 'lightblue' }}>
                   Save Attendance
                 </button>
               </div>
@@ -1289,7 +1372,7 @@ function StatCard({ title, value, note, icon: Icon, color }) {
 }
 
 
-function StudentTable({ students, attendance = {} }) {
+function StudentTable({ students, attendance }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[680px] text-left">
@@ -1305,7 +1388,6 @@ function StudentTable({ students, attendance = {} }) {
 
         <tbody className="divide-y divide-slate-100">
           {students.map((student, index) => {
-            const status = attendance[student._id];
 
             return (
               <tr
@@ -1346,9 +1428,9 @@ function StudentTable({ students, attendance = {} }) {
                 {/* Attendance */}
                 <td className="py-3.5 text-right">
                   <span
-                    className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${status === "present"
+                    className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${status === "Present"
                       ? "bg-emerald-50 text-emerald-700"
-                      : status === "absent"
+                      : status === "Absent"
                         ? "bg-red-50 text-red-700"
                         : status === "partial"
                           ? "bg-amber-50 text-amber-700"
@@ -1356,7 +1438,7 @@ function StudentTable({ students, attendance = {} }) {
                       }`}
                   >
                     {status
-                      ? status.charAt(0).toUpperCase() + status.slice(1)
+                      ? status.toUpperCase() + status.slice(1)
                       : "Not marked"}
                   </span>
                 </td>

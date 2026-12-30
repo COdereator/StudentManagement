@@ -52,10 +52,25 @@ exports.getAllAttendance = async (req,res) => {
             attendance : attendance
         })
     } catch (error) {
-        console.log(error)
         res.status(500).json({
             msg : 'Error Occured',
             result : false
         })
     }
 }
+
+exports.getAttendance = async (req,res) => {
+    try {
+        const attendance = await Attendance.find();
+        return res.status(200).json({
+            msg: 'Attendance Fetched Success',
+            result: true,
+            attendance : attendance
+        })
+    } catch (error) {
+        res.status(500).json({
+            msg : 'Error Occured',
+            result : false
+        })
+    }
+}   
