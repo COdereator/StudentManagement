@@ -16,6 +16,7 @@ import {
   UserPlus,
   Users,
   X,
+  ChartNoAxesCombined
 } from "lucide-react";
 import api from '../api/api.js'
 import { courseModules } from "../courseModules.js";
@@ -27,6 +28,7 @@ const navigation = [
   { id: "add-student", label: "Add student", icon: UserPlus },
   { id: "batches", label: "Batches", icon: Layers },
   { id: "attendance", label: "Attendance", icon: ClipboardCheck },
+  { id: "report", label: "Report", icon: ChartNoAxesCombined },
 ];
 
 function initials(name = "") {
@@ -56,7 +58,7 @@ function Dashboard() {
   const [attendance, setAttendance] = useState([]);
   const [batches, setBatches] = useState([])
   const [batch, setBatch] = useState([])
-  const [activeView, setActiveView] = useState("overview");
+  const [activeView, setActiveView] = useState("report");
   const [search, setSearch] = useState("");
   const [studentForm, setStudentForm] = useState(emptyForm);
   const [notice, setNotice] = useState("");
@@ -211,10 +213,21 @@ function Dashboard() {
     return () => clearTimeout(timer);
   }, [notice, error]);
 
-  // Existing navigation title
   const currentTitle =
     navigation.find((item) => item.id === activeView)?.label ??
     "Overview";
+
+  const totalStudents = students.length
+
+  const presentToday = attendance.flatMap((item) => item.students).filter(
+    (item) => item.status == 'Present'
+  ).length
+
+  const absentToday = attendance.flatMap((item) => item.students).filter(
+    (student) => student.status === "Absent"
+  ).length;
+
+  const notMarked = totalStudents - presentToday - absentToday
 
   return (
     <div className="min-h-dvh bg-slate-50 text-slate-800">
@@ -407,7 +420,7 @@ function Dashboard() {
 
                 <StatCard
                   title="Total Students"
-                  value="120"
+                  value={totalStudents}
                   note="Registered students"
                   icon={Users}
                   color="blue"
@@ -415,7 +428,7 @@ function Dashboard() {
 
                 <StatCard
                   title="Present Today"
-                  value="105"
+                  value={presentToday}
                   note="Students present"
                   icon={Check}
                   color="emerald"
@@ -423,16 +436,16 @@ function Dashboard() {
 
                 <StatCard
                   title="Absent Today"
-                  value="15"
+                  value={absentToday}
                   note="Students absent"
                   icon={ClipboardCheck}
                   color="amber"
                 />
 
                 <StatCard
-                  title="Attendance Rate"
-                  value="87.5%"
-                  note="Today's attendance"
+                  title="Not Marked"
+                  value={notMarked}
+                  note="Not Marked"
                   icon={ArrowUpRight}
                   color="violet"
                 />
@@ -639,7 +652,13 @@ function Dashboard() {
               batch={batch}
               setNotice={setNotice}
               setError={setError}
-              onAddBatch={() => openView("batches")}
+            />
+          )}
+
+          {activeView === "report" && (
+            <StudentReport
+              students={students}
+              attendance={attendance}
             />
           )}
 
@@ -652,6 +671,364 @@ function Dashboard() {
     </div>
   );
 }
+
+
+function StudentReport({ students, attendance }) {
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("January 2027");
+  const [email, setEmail] = useState('')
+
+  // const student = students.find((item) => item.email == email);
+  const student = students[3]
+
+  const getStudentStatus = (studentId) => {
+    
+    const attend = attendance.flatMap((item) => item.students);
+    const data = attend.filter((item) => item.studentId == studentId)
+    console.log(data)
+    return studentId;
+  };
+
+  getStudentStatus(student?._id)
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-4 md:p-7">
+
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">
+            Student Attendance Report
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Complete attendance history and performance.
+          </p>
+        </div>
+
+        <button className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold">
+          <i className="ri-download-line text-lg"></i>
+          Export Report
+        </button>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 mb-6">
+
+        <h2 className="text-sm font-bold text-slate-800 mb-1">
+          Find Student Report
+        </h2>
+
+        <p className="text-xs text-slate-400 mb-4">
+          Enter the student's registered email to view their attendance report.
+        </p>
+
+        <div className="flex flex-col sm:flex-row gap-3">
+
+          <div className="relative flex-1">
+            <i className="ri-mail-line absolute left-3 top-3 text-slate-400 text-lg"></i>
+
+            <input
+              type="email"
+              placeholder="Enter student email address..."
+              className="w-full border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-50"
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <button
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition"
+          >
+            <i className="ri-search-line text-lg"></i>
+            Search Student
+          </button>
+
+        </div>
+      </div>
+
+      {/* Student Profile */}
+      {
+        student && (
+          <>
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 md:p-6 mb-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl font-bold">
+                    {student?.name?.charAt(0).toUpperCase() || "S"}
+                  </div>
+
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-800">
+                      {student?.name || "Student Name"}
+                    </h2>
+                    <p className="text-sm text-slate-500 mt-1">
+                      {student?.email || "student@email.com"}
+                    </p>
+                    <span className="inline-block mt-2 text-xs bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full font-semibold">
+                      Registered Student
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-8 gap-y-3">
+                  <div>
+                    <p className="text-xs text-slate-400">Phone Number</p>
+                    <p className="text-sm font-semibold text-slate-700 mt-1">
+                      {student?.phone || "-"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-400">Parent Phone</p>
+                    <p className="text-sm font-semibold text-slate-700 mt-1">
+                      {student?.parentPhone || "-"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-400">Student ID</p>
+                    <p className="text-sm font-semibold text-slate-700 mt-1">
+                      {student?._id || "-"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-400">Course</p>
+                    <p className="text-sm font-semibold text-slate-700 mt-1">
+                      {student?.courses?.join(", ") || "-"}
+                    </p>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+
+            {/* Attendance Statistics */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5">
+                <div className="flex justify-between items-center">
+                  <p className="text-sm text-slate-500">Total Classes</p>
+                  <i className="ri-calendar-check-line text-xl text-blue-500"></i>
+                </div>
+                <h2 className="text-3xl font-bold text-slate-800 mt-4">24</h2>
+                <p className="text-xs text-slate-400 mt-1">Scheduled classes</p>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5">
+                <div className="flex justify-between items-center">
+                  <p className="text-sm text-slate-500">Present</p>
+                  <i className="ri-user-follow-line text-xl text-emerald-500"></i>
+                </div>
+                <h2 className="text-3xl font-bold text-emerald-600 mt-4">20</h2>
+                <p className="text-xs text-slate-400 mt-1">Classes attended</p>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5">
+                <div className="flex justify-between items-center">
+                  <p className="text-sm text-slate-500">Absent</p>
+                  <i className="ri-user-unfollow-line text-xl text-red-500"></i>
+                </div>
+                <h2 className="text-3xl font-bold text-red-600 mt-4">4</h2>
+                <p className="text-xs text-slate-400 mt-1">Classes missed</p>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5">
+                <div className="flex justify-between items-center">
+                  <p className="text-sm text-slate-500">Attendance Rate</p>
+                  <i className="ri-bar-chart-line text-xl text-violet-500"></i>
+                </div>
+                <h2 className="text-3xl font-bold text-violet-600 mt-4">83.3%</h2>
+                <div className="w-full bg-slate-100 h-2 rounded-full mt-3">
+                  <div className="bg-violet-500 h-2 rounded-full w-[83.3%]"></div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Attendance History */}
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+
+              <div className="p-5 border-b border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-bold text-slate-800">
+                      Attendance History
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Detailed record of this student's attendance.
+                    </p>
+                  </div>
+
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none"
+                  >
+                    <option>January 2027</option>
+                    <option>December 2026</option>
+                    <option>November 2026</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Date Filters */}
+              <div className="p-5 bg-slate-50 border-b border-slate-100">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+                  <div>
+                    <label className="text-xs text-slate-500 font-semibold block mb-2">
+                      From Date
+                    </label>
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs text-slate-500 font-semibold block mb-2">
+                      To Date
+                    </label>
+                    <input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+                    />
+                  </div>
+
+                  <div className="flex items-end">
+                    <button className="w-full bg-slate-800 hover:bg-slate-900 text-white rounded-xl px-4 py-2.5 text-sm font-semibold">
+                      Apply Filter
+                    </button>
+                  </div>
+
+                </div>
+              </div>
+
+              {/* Attendance Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+
+                  <thead className="bg-white border-b border-slate-100">
+                    <tr>
+                      <th className="px-5 py-4 text-xs font-bold text-slate-500">
+                        DATE
+                      </th>
+
+                      <th className="px-5 py-4 text-xs font-bold text-slate-500">
+                        DAY
+                      </th>
+
+                      <th className="px-5 py-4 text-xs font-bold text-slate-500">
+                        CLASS TIMING
+                      </th>
+
+                      <th className="px-5 py-4 text-xs font-bold text-slate-500">
+                        STATUS
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-slate-100">
+
+                    {[
+                      {
+                        date: "02 Jan 2027",
+                        day: "Saturday",
+                        timing: "9:00 AM - 10:00 AM",
+                        status: "Present"
+                      },
+                      {
+                        date: "01 Jan 2027",
+                        day: "Friday",
+                        timing: "9:00 AM - 10:00 AM",
+                        status: "Present"
+                      },
+                      {
+                        date: "31 Dec 2026",
+                        day: "Thursday",
+                        timing: "9:00 AM - 10:00 AM",
+                        status: "Absent"
+                      },
+                      {
+                        date: "30 Dec 2026",
+                        day: "Wednesday",
+                        timing: "9:00 AM - 10:00 AM",
+                        status: "Present"
+                      },
+                      {
+                        date: "29 Dec 2026",
+                        day: "Tuesday",
+                        timing: "9:00 AM - 10:00 AM",
+                        status: "Not marked"
+                      }
+                    ].map((record, index) => (
+                      <tr key={index} className="hover:bg-slate-50">
+
+                        <td className="px-5 py-4 text-sm font-semibold text-slate-700">
+                          {record.date}
+                        </td>
+
+                        <td className="px-5 py-4 text-sm text-slate-500">
+                          {record.day}
+                        </td>
+
+                        <td className="px-5 py-4 text-sm text-slate-500">
+                          {record.timing}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <span
+                            className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${record.status === "Present"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : record.status === "Absent"
+                                ? "bg-red-50 text-red-700"
+                                : "bg-slate-100 text-slate-500"
+                              }`}
+                          >
+                            {record.status}
+                          </span>
+                        </td>
+
+                      </tr>
+                    ))}
+
+                  </tbody>
+                </table>
+              </div>
+
+
+              {/* Footer */}
+              <div className="p-5 border-t border-slate-100 flex justify-between items-center">
+                <p className="text-xs text-slate-400">
+                  Showing attendance history
+                </p>
+
+                <div className="flex gap-2">
+                  <button className="border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-500">
+                    Previous
+                  </button>
+
+                  <button className="border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-500">
+                    Next
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </>
+        )
+      }
+    </div>
+  );
+}
+
+
 
 function BatchesView({ batches, batch, setNotice, setError }) {
 
@@ -1012,8 +1389,8 @@ function BatchesView({ batches, batch, setNotice, setError }) {
                           <button className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600">
                             Edit
                           </button>
-                          <button className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
-                            Delete
+                          <button className="rounded-lg bg-green-50 px-3 py-2 text-xs font-semibold text-green-600">
+                            Complete
                           </button>
                         </div>
                       </td>
@@ -1372,7 +1749,24 @@ function StatCard({ title, value, note, icon: Icon, color }) {
 }
 
 
-function StudentTable({ students, attendance }) {
+function StudentTable({ students, attendance: todayAttendance }) {
+
+  const attendance = todayAttendance.filter((item) => item.date == new Date().toISOString().split('T')[0])
+
+  const getStudentStatus = (studentId) => {
+    const attendanceRecord = attendance?.find((record) =>
+      record.students?.some(
+        (student) => student.studentId === studentId
+      )
+    );
+
+    const studentAttendance = attendanceRecord?.students?.find(
+      (student) => student.studentId === studentId
+    );
+
+    return studentAttendance?.status || "Not marked";
+  };
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[680px] text-left">
@@ -1388,7 +1782,7 @@ function StudentTable({ students, attendance }) {
 
         <tbody className="divide-y divide-slate-100">
           {students.map((student, index) => {
-
+            const status = getStudentStatus(student._id);
             return (
               <tr
                 key={student._id || index}
@@ -1412,7 +1806,7 @@ function StudentTable({ students, attendance }) {
 
                 {/* Course */}
                 <td className="py-3.5 pr-4 text-sm text-slate-600">
-                  {student.courses || "—"}
+                  {student.courses?.join(", ") || "—"}
                 </td>
 
                 {/* Student Number */}
@@ -1432,14 +1826,12 @@ function StudentTable({ students, attendance }) {
                       ? "bg-emerald-50 text-emerald-700"
                       : status === "Absent"
                         ? "bg-red-50 text-red-700"
-                        : status === "partial"
-                          ? "bg-amber-50 text-amber-700"
-                          : "bg-slate-100 text-slate-500"
+                        : "bg-slate-100 text-slate-500"
                       }`}
                   >
-                    {status
-                      ? status.toUpperCase() + status.slice(1)
-                      : "Not marked"}
+                    {status === "Not marked"
+                      ? "Not marked"
+                      : status}
                   </span>
                 </td>
               </tr>
